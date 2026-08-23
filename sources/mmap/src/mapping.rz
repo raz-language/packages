@@ -1,0 +1,166 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace mmap::mapping;
+
+import core::bytes;
+import std::os::memory;
+
+public enum MapError {
+    None,
+    InvalidInput,
+    AllocationFailed,
+    ProtectionFailed,
+    PermissionDenied,
+    OutOfBounds,
+    Closed,
+    LockFailed,
+}
+
+public enum Protection {
+    None,
+    Read,
+    ReadWrite,
+    ReadExecute,
+    ReadWriteExecute,
+}
+
+public struct Mapping {
+    usize address;
+    i64 length;
+    Protection protection;
+    bool locked;
+    bool open;
+}
+
+fn apply(usize address, i64 length, Protection protection) -> bool {
+    if (protection == Protection::None) { return std::os::memory::protect_none(address, length); }
+    if (protection == Protection::Read) { return std::os::memory::protect_read(address, length); }
+    if (protection == Protection::ReadWrite) { return std::os::memory::protect_read_write(address, length); }
+    if (protection == Protection::ReadExecute) { return std::os::memory::protect_read_execute(address, length); }
+    return std::os::memory::protect_read_write_execute(address, length);
+}
+
+fn readable(Protection protection) -> bool { return protection != Protection::None; }
+
+fn writable(Protection protection) -> bool {
+    return protection == Protection::ReadWrite || protection == Protection::ReadWriteExecute;
+}
+
+public fn empty() -> Mapping {
+    return Mapping {
+        address: 0,
+        length: 0,
+        protection: Protection::None,
+        locked: false,
+        open: false,
+    };
+}
+
+/// Creates an anonymous page mapping. Allocation is committed read/write, then
+/// narrowed to the requested protection before the mapping is returned.
+public fn anonymous(i64 length, Protection protection, Mapping&mut output) -> MapError {
+    if (length <= 0 || output.open) { return MapError::InvalidInput; }
+    usize address = std::os::memory::allocate(length);
+    if (address == 0) { return MapError::AllocationFailed; }
+    if (protection != Protection::ReadWrite && !apply(address, length, protection)) {
+        std::os::memory::free(address, length);
+        return MapError::ProtectionFailed;
+    }
+    *output = Mapping {
+        address: address,
+        length: length,
+        protection: protection,
+        locked: false,
+        open: true,
+    };
+    return MapError::None;
+}
+
+public fn is_open(Mapping& mapping) -> bool { return mapping.open; }
+public fn length(Mapping& mapping) -> i64 { return mapping.length; }
+public fn protection(Mapping& mapping) -> Protection { return mapping.protection; }
+
+public fn view(Mapping& mapping) -> BytesView {
+    if (!mapping.open || !readable(mapping.protection)) { return BytesView { data: 0, length: 0 }; }
+    return BytesView { data: mapping.address, length: mapping.length };
+}
+
+public fn protect(Mapping&mut mapping, Protection protection) -> MapError {
+    if (!mapping.open) { return MapError::Closed; }
+    if (!apply(mapping.address, mapping.length, protection)) { return MapError::ProtectionFailed; }
+    mapping.protection = protection;
+    return MapError::None;
+}
+
+public fn lock(Mapping&mut mapping) -> MapError {
+    if (!mapping.open) { return MapError::Closed; }
+    if (mapping.locked) { return MapError::None; }
+    if (!std::os::memory::lock(mapping.address, mapping.length)) { return MapError::LockFailed; }
+    mapping.locked = true;
+    return MapError::None;
+}
+
+public fn unlock(Mapping&mut mapping) -> MapError {
+    if (!mapping.open) { return MapError::Closed; }
+    if (!mapping.locked) { return MapError::None; }
+    if (!std::os::memory::unlock(mapping.address, mapping.length)) { return MapError::LockFailed; }
+    mapping.locked = false;
+    return MapError::None;
+}
+
+public fn read(Mapping& mapping, i64 offset, usize output, i64 count) -> MapError {
+    if (!mapping.open) { return MapError::Closed; }
+    if (!readable(mapping.protection)) { return MapError::PermissionDenied; }
+    if (offset < 0 || count < 0 || offset > mapping.length - count || (count > 0 && output == 0)) {
+        return MapError::OutOfBounds;
+    }
+    i64 i = 0;
+    while (i < count) {
+        unsafe { *((output + i)as u8*mut) = *((mapping.address + offset + i)as u8*const); }
+        i += 1;
+    }
+    return MapError::None;
+}
+
+public fn write(Mapping&mut mapping, i64 offset, usize input, i64 count) -> MapError {
+    if (!mapping.open) { return MapError::Closed; }
+    if (!writable(mapping.protection)) { return MapError::PermissionDenied; }
+    if (offset < 0 || count < 0 || offset > mapping.length - count || (count > 0 && input == 0)) {
+        return MapError::OutOfBounds;
+    }
+    i64 i = 0;
+    while (i < count) {
+        unsafe { *((mapping.address + offset + i)as u8*mut) = *((input + i)as u8*const); }
+        i += 1;
+    }
+    return MapError::None;
+}
+
+public fn fill(Mapping&mut mapping, i64 offset, i64 count, i64 byte) -> MapError {
+    if (!mapping.open) { return MapError::Closed; }
+    if (!writable(mapping.protection)) { return MapError::PermissionDenied; }
+    if (offset < 0 || count < 0 || offset > mapping.length - count || byte < 0 || byte > 255) {
+        return MapError::OutOfBounds;
+    }
+    i64 i = 0;
+    while (i < count) {
+        unsafe { *((mapping.address + offset + i)as u8*mut) = byte as u8; }
+        i += 1;
+    }
+    return MapError::None;
+}
+
+public fn close(Mapping&mut mapping) -> bool {
+    if (!mapping.open) { return false; }
+    if (mapping.locked) { std::os::memory::unlock(mapping.address, mapping.length); }
+    bool released = std::os::memory::free(mapping.address, mapping.length);
+    if (released) { *mapping = empty(); }
+    return released;
+}
+
+impl Drop for Mapping {
+    fn drop(Mapping&mut self) {
+        if (self.open) { close(self); }
+    }
+}

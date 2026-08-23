@@ -1,0 +1,9 @@
+import redis::error;
+import redis::resp;
+
+fn main() -> i64 {
+    u8 integer[5] = [58, 52, 50, 13, 10];
+    ValueView value;
+    if (redis::resp::parse(&integer[0]as usize, 5, &mut value) != RespError::None || value.integer != 42) { return 1; }
+    return 0;
+}

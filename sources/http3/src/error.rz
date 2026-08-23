@@ -1,0 +1,16 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace http3::error;
+
+public enum Http3Error {
+    None,
+    End,
+    InvalidInput,
+    InvalidFrame,
+    InvalidSettings,
+    InvalidStream,
+    UnexpectedFrame,
+    UnexpectedEnd,
+    OutputFull,
+}

@@ -1,0 +1,14 @@
+{
+  "archive": "packages/xml/0.1.0.dpk",
+  "checksum": "addcac95d4b15c84",
+  "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/xml/0.1.0.dpk",
+  "metadata": {
+    "description": "Streaming zero-copy XML tokenizer and attribute reader for Raz."
+  },
+  "name": "xml",
+  "owners": [
+    "raz-language"
+  ],
+  "version": "0.1.0",
+  "yanked": false
+}

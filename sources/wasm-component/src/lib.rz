@@ -1,0 +1,12 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace wasm_component;
+
+public import wasm_component::error;
+public import wasm_component::leb128;
+public import wasm_component::binary;
+
+public fn version_major() -> i64 { return 0; }
+public fn version_minor() -> i64 { return 1; }
+public fn version_patch() -> i64 { return 0; }

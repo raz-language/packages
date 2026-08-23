@@ -1,0 +1,176 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace metrics::histogram;
+
+import core::atomic;
+
+public struct Histogram {
+    usize boundaries;
+    usize counts;
+    i64 buckets;
+    i64 observations;
+    i64 sum;
+    i64 minimum;
+    i64 maximum;
+    bool valid;
+}
+
+fn address(Histogram& histogram) -> usize {
+    unsafe { return histogram as usize; }
+}
+
+fn load_i64(usize address) -> i64 {
+    unsafe { return *((address)as i64*const); }
+}
+
+fn store_i64(usize address, i64 value) {
+    unsafe { *((address)as i64*mut) = value; }
+}
+
+fn update_min(usize address, i64 value) {
+    i64 current = core::atomic::load_i64_ordered(address, core::atomic::relaxed);
+
+    while (value < current) {
+        if (core::atomic::compare_exchange_i64_ordered(
+                address,
+                current,
+                value,
+                core::atomic::relaxed,
+                core::atomic::relaxed
+        )) { return; }
+        current = core::atomic::load_i64_ordered(address, core::atomic::relaxed);
+    }
+}
+
+fn update_max(usize address, i64 value) {
+    i64 current = core::atomic::load_i64_ordered(address, core::atomic::relaxed);
+
+    while (value > current) {
+        if (core::atomic::compare_exchange_i64_ordered(
+                address,
+                current,
+                value,
+                core::atomic::relaxed,
+                core::atomic::relaxed
+        )) { return; }
+        current = core::atomic::load_i64_ordered(address, core::atomic::relaxed);
+    }
+}
+
+fn add_saturating(usize address, i64 delta) {
+    i64 current = core::atomic::load_i64_ordered(address, core::atomic::relaxed);
+
+    while (true) {
+        i64 desired = 0;
+
+        if (delta > 0 && current > 9223372036854775807 - delta) {
+            desired = 9223372036854775807;
+        } else if (delta < 0 && current < -9223372036854775807 - delta) {
+            desired = -9223372036854775807;
+        } else {
+            desired = current + delta;
+        }
+        if (core::atomic::compare_exchange_i64_ordered(
+                address,
+                current,
+                desired,
+                core::atomic::relaxed,
+                core::atomic::relaxed
+        )) { return; }
+        current = core::atomic::load_i64_ordered(address, core::atomic::relaxed);
+    }
+}
+
+/// Creates a histogram over sorted i64 boundaries and `bucket_count + 1`
+/// caller-owned i64 counters. The final counter is the +Inf overflow bucket.
+public fn create(usize boundaries, usize counts, i64 bucket_count) -> Histogram {
+    bool valid = bucket_count >= 0;
+
+    if (bucket_count > 0 && (boundaries == 0 || counts == 0)) { valid = false; }
+    if (bucket_count == 0 && counts == 0) { valid = false; }
+
+    i64 i = 0;
+
+    while (valid && i < bucket_count) {
+        if (i > 0 && load_i64(boundaries + (i - 1) * 8) >= load_i64(boundaries + i * 8)) {
+            valid = false;
+        }
+        i += 1;
+    }
+    if (valid) {
+        i = 0;
+        while (i <= bucket_count) {
+            store_i64(counts + i * 8, 0);
+            i += 1;
+        }
+    }
+    return Histogram {
+        boundaries: boundaries,
+        counts: counts,
+        buckets: bucket_count,
+        observations: 0,
+        sum: 0,
+        minimum: 9223372036854775807,
+        maximum: -9223372036854775807,
+        valid: valid,
+    };
+}
+
+public fn is_valid(Histogram& histogram) -> bool { return histogram.valid; }
+
+public fn observe(Histogram&mut histogram, i64 value) -> bool {
+    if (!histogram.valid) { return false; }
+
+    i64 index = 0;
+
+    while (index < histogram.buckets && value > load_i64(histogram.boundaries + index * 8)) {
+        index += 1;
+    }
+    add_saturating(histogram.counts + index * 8, 1);
+    add_saturating(address(histogram) + 24, 1);
+    add_saturating(address(histogram) + 32, value);
+    update_min(address(histogram) + 40, value);
+    update_max(address(histogram) + 48, value);
+    return true;
+}
+
+public fn count(Histogram& histogram) -> i64 {
+    return core::atomic::load_i64_ordered(address(histogram) + 24, core::atomic::relaxed);
+}
+
+public fn sum(Histogram& histogram) -> i64 {
+    return core::atomic::load_i64_ordered(address(histogram) + 32, core::atomic::relaxed);
+}
+
+public fn minimum(Histogram& histogram) -> i64 {
+    if (count(histogram) == 0) { return 0; }
+    return core::atomic::load_i64_ordered(address(histogram) + 40, core::atomic::relaxed);
+}
+
+public fn maximum(Histogram& histogram) -> i64 {
+    if (count(histogram) == 0) { return 0; }
+    return core::atomic::load_i64_ordered(address(histogram) + 48, core::atomic::relaxed);
+}
+
+/// Returns the cumulative count through the requested finite bucket.
+public fn cumulative(Histogram& histogram, i64 bucket) -> i64 {
+    if (!histogram.valid || bucket < 0 || bucket >= histogram.buckets) { return -1; }
+
+    i64 total = 0;
+    i64 i = 0;
+
+    while (i <= bucket) {
+        total += core::atomic::load_i64_ordered(histogram.counts + i * 8, core::atomic::relaxed);
+        i += 1;
+    }
+    return total;
+}
+
+public fn overflow(Histogram& histogram) -> i64 {
+    if (!histogram.valid) { return -1; }
+    return core::atomic::load_i64_ordered(
+        histogram.counts + histogram.buckets * 8,
+        core::atomic::relaxed
+    );
+}

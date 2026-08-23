@@ -1,0 +1,37 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import rlp::error;
+import rlp::reader;
+import rlp::value;
+import rlp::writer;
+
+fn main() -> i64 {
+    u8 cat[3] = [99, 97, 116];
+    u8 dog[3] = [100, 111, 103];
+    u8 output[32];
+    RlpWriter writer = rlp::writer::create(&mut output[0]as usize, 32);
+
+    if (rlp::writer::list_header(&mut writer, 8) != RlpError::None) { return 1; }
+    if (rlp::writer::bytes(&mut writer, &cat[0]as usize, 3) != RlpError::None) { return 2; }
+    if (rlp::writer::bytes(&mut writer, &dog[0]as usize, 3) != RlpError::None) { return 3; }
+
+    RlpReader reader = rlp::reader::create(&output[0]as usize, rlp::writer::written(&writer));
+    RlpItem list;
+
+    if (rlp::reader::next(&mut reader, &mut list) != RlpError::None || !list.is_list) { return 4; }
+
+    RlpReader children = rlp::reader::enter(&list);
+    RlpItem item;
+
+    if (rlp::reader::next(&mut children, &mut item) != RlpError::None || item.payload.length != 3) {
+        return 5;
+    }
+    if (rlp::reader::next(&mut children, &mut item) != RlpError::None || item.payload.length != 3) {
+        return 6;
+    }
+    if (rlp::reader::next(&mut children, &mut item) != RlpError::End) {
+        return 7;
+    }
+    return 0;
+}

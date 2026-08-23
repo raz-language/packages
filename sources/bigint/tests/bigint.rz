@@ -1,0 +1,13 @@
+import bigint;
+
+fn test_bigint_add() -> i64 {
+    u64 left_storage[4]; u64 right_storage[4]; u64 output_storage[5];
+    BigUint left = bigint::init(&mut left_storage[0]as usize, 4);
+    BigUint right = bigint::init(&mut right_storage[0]as usize, 4);
+    BigUint output = bigint::init(&mut output_storage[0]as usize, 5);
+    if (bigint::from_u64(&mut left, 18446744073709551615 as u64) != BigIntError::None) { return 1; }
+    if (bigint::from_u64(&mut right, 1) != BigIntError::None) { return 2; }
+    if (bigint::add(&left, &right, &mut output) != BigIntError::None) { return 3; }
+    if (output.length != 2) { return 4; }
+    return 0;
+}

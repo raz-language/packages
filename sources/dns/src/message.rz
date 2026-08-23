@@ -1,0 +1,181 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace dns::message;
+
+import core::bytes;
+import dns::error;
+import dns::name;
+import dns::wire;
+
+public const i64 TYPE_A = 1;
+public const i64 TYPE_NS = 2;
+public const i64 TYPE_CNAME = 5;
+public const i64 TYPE_SOA = 6;
+public const i64 TYPE_PTR = 12;
+public const i64 TYPE_MX = 15;
+public const i64 TYPE_TXT = 16;
+public const i64 TYPE_AAAA = 28;
+public const i64 TYPE_SRV = 33;
+public const i64 TYPE_OPT = 41;
+public const i64 CLASS_IN = 1;
+
+public struct Header {
+    i64 id;
+    i64 flags;
+    i64 questions;
+    i64 answers;
+    i64 authorities;
+    i64 additionals;
+}
+
+public struct QueryOptions {
+    i64 id;
+    bool recursion_desired;
+    i64 udp_payload_size;
+    bool dnssec_ok;
+}
+
+public struct Question {
+    i64 query_type;
+    i64 query_class;
+}
+
+public struct RecordView {
+    i64 record_type;
+    i64 record_class;
+    u64 ttl;
+    BytesView data;
+}
+
+fn be16(usize address) -> i64 {
+    unsafe { return ((*((address)as u8*const)as i64) << 8) | (*((address + 1)as u8*const)as i64); }
+}
+
+fn be32(usize address) -> u64 {
+    return ((be16(address)as u64) << 16) | (be16(address + 2)as u64);
+}
+
+public fn default_options(i64 id) -> QueryOptions {
+    return QueryOptions { id: id, recursion_desired: true, udp_payload_size: 1232, dnssec_ok: false };
+}
+
+fn write_header(DnsWriter&mut writer, Header& header) -> DnsError {
+    i64 mark = writer.offset;
+    if (dns::wire::write_u16(writer, header.id) != DnsError::None ||
+        dns::wire::write_u16(writer, header.flags) != DnsError::None ||
+        dns::wire::write_u16(writer, header.questions) != DnsError::None ||
+        dns::wire::write_u16(writer, header.answers) != DnsError::None ||
+        dns::wire::write_u16(writer, header.authorities) != DnsError::None ||
+        dns::wire::write_u16(writer, header.additionals) != DnsError::None) {
+        writer.offset = mark;
+        return DnsError::OutputFull;
+    }
+    return DnsError::None;
+}
+
+public fn parse_header(usize message, i64 length, Header&mut output) -> DnsError {
+    if (message == 0 || length < 12) { return DnsError::InvalidHeader; }
+    unsafe {
+        output.id = ((*((message + 0)as u8*const)as i64) << 8) | (*((message + 1)as u8*const)as i64);
+        output.flags = ((*((message + 2)as u8*const)as i64) << 8) | (*((message + 3)as u8*const)as i64);
+        output.questions = ((*((message + 4)as u8*const)as i64) << 8) | (*((message + 5)as u8*const)as i64);
+        output.answers = ((*((message + 6)as u8*const)as i64) << 8) | (*((message + 7)as u8*const)as i64);
+        output.authorities = ((*((message + 8)as u8*const)as i64) << 8) | (*((message + 9)as u8*const)as i64);
+        output.additionals = ((*((message + 10)as u8*const)as i64) << 8) | (*((message + 11)as u8*const)as i64);
+    }
+    return DnsError::None;
+}
+
+/// Writes one standard query and an optional EDNS(0) OPT record.
+public fn encode_query(
+    usize domain,
+    i64 domain_length,
+    i64 query_type,
+    QueryOptions& options,
+    usize output,
+    i64 capacity,
+    i64&mut written,
+) -> DnsError {
+    *written = 0;
+    if (options.id < 0 || options.id > 65535 || query_type <= 0 || query_type > 65535 ||
+        options.udp_payload_size < 0 || options.udp_payload_size > 65535) { return DnsError::InvalidInput; }
+    DnsWriter writer = dns::wire::writer(output, capacity);
+    i64 flags = 0;
+    if (options.recursion_desired) { flags = 256; }
+    i64 additional = 0;
+    if (options.udp_payload_size > 0) { additional = 1; }
+    Header header = Header {
+        id: options.id, flags: flags, questions: 1, answers: 0, authorities: 0, additionals: additional,
+    };
+    DnsError error = write_header(&mut writer, &header);
+    if (error == DnsError::None) { error = dns::name::encode(&mut writer, domain, domain_length); }
+    if (error == DnsError::None) { error = dns::wire::write_u16(&mut writer, query_type); }
+    if (error == DnsError::None) { error = dns::wire::write_u16(&mut writer, CLASS_IN); }
+    if (error == DnsError::None && additional == 1) {
+        error = dns::wire::write_u8(&mut writer, 0);
+        if (error == DnsError::None) { error = dns::wire::write_u16(&mut writer, TYPE_OPT); }
+        if (error == DnsError::None) { error = dns::wire::write_u16(&mut writer, options.udp_payload_size); }
+        u64 ttl = 0;
+        if (options.dnssec_ok) { ttl = 32768; }
+        if (error == DnsError::None) { error = dns::wire::write_u32(&mut writer, ttl); }
+        if (error == DnsError::None) { error = dns::wire::write_u16(&mut writer, 0); }
+    }
+    if (error != DnsError::None) { return error; }
+    *written = dns::wire::written(&writer);
+    return DnsError::None;
+}
+
+public fn read_question(
+    usize message,
+    i64 length,
+    i64 offset,
+    usize name_output,
+    i64 name_capacity,
+    i64&mut name_written,
+    Question&mut question,
+    i64&mut next_offset,
+) -> DnsError {
+    i64 consumed = 0;
+    DnsError error = dns::name::decode(message, length, offset, name_output, name_capacity, name_written, &mut consumed);
+    if (error != DnsError::None) { return error; }
+    i64 fields = offset + consumed;
+    if (fields < 0 || fields + 4 > length) { return DnsError::UnexpectedEnd; }
+    question.query_type = be16(message + fields);
+    question.query_class = be16(message + fields + 2);
+    *next_offset = fields + 4;
+    return DnsError::None;
+}
+
+public fn read_record(
+    usize message,
+    i64 length,
+    i64 offset,
+    usize name_output,
+    i64 name_capacity,
+    i64&mut name_written,
+    RecordView&mut record,
+    i64&mut next_offset,
+) -> DnsError {
+    i64 consumed = 0;
+    DnsError error = dns::name::decode(message, length, offset, name_output, name_capacity, name_written, &mut consumed);
+    if (error != DnsError::None) { return error; }
+    i64 fields = offset + consumed;
+    if (fields < 0 || fields + 10 > length) { return DnsError::UnexpectedEnd; }
+    record.record_type = be16(message + fields);
+    record.record_class = be16(message + fields + 2);
+    record.ttl = be32(message + fields + 4);
+    i64 data_length = be16(message + fields + 8);
+    i64 data_offset = fields + 10;
+    if (data_length < 0 || data_length > length - data_offset) { return DnsError::InvalidRecord; }
+    record.data = BytesView { data: message + data_offset, length: data_length };
+    *next_offset = data_offset + data_length;
+    return DnsError::None;
+}
+
+public fn ipv4(RecordView& record, usize output) -> bool {
+    if (record.record_type != TYPE_A || record.data.length != 4 || output == 0) { return false; }
+    i64 i = 0;
+    while (i < 4) { unsafe { *((output + i)as u8*mut) = *((record.data.data + i)as u8*const); } i += 1; }
+    return true;
+}

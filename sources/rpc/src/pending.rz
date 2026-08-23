@@ -1,0 +1,139 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace rpc::pending;
+
+public struct PendingTable {
+    usize ids;
+    usize deadlines;
+    usize states;
+    i64 capacity;
+    i64 active;
+    bool valid;
+}
+
+fn load_u8(usize address) -> i64 { unsafe { return (*((address)as u8*const))as i64; } }
+fn store_u8(usize address, i64 value) { unsafe { *((address)as u8*mut) = value as u8; } }
+fn load_i64(usize address) -> i64 { unsafe { return *((address)as i64*const); } }
+fn store_i64(usize address, i64 value) { unsafe { *((address)as i64*mut) = value; } }
+fn load_u64(usize address) -> u64 { unsafe { return *((address)as u64*const); } }
+fn store_u64(usize address, u64 value) { unsafe { *((address)as u64*mut) = value; } }
+
+fn start_slot(u64 request_id, i64 capacity) -> i64 {
+    return (request_id % (capacity as u64))as i64;
+}
+
+public fn create(usize ids, usize deadlines, usize states, i64 capacity) -> PendingTable {
+    bool valid = capacity > 0 && ids != 0 && deadlines != 0 && states != 0;
+
+    if (valid) {
+        i64 i = 0;
+        while (i < capacity) {
+            store_u8(states + i, 0);
+            i += 1;
+        }
+    }
+    return PendingTable {
+        ids: ids,
+        deadlines: deadlines,
+        states: states,
+        capacity: capacity,
+        active: 0,
+        valid: valid,
+    };
+}
+
+public fn length(PendingTable& table) -> i64 { return table.active; }
+public fn is_valid(PendingTable& table) -> bool { return table.valid; }
+
+fn find(PendingTable& table, u64 request_id) -> i64 {
+    if (!table.valid || request_id == 0) { return -1; }
+
+    i64 start = start_slot(request_id, table.capacity);
+    i64 probe = 0;
+
+    while (probe < table.capacity) {
+        i64 slot = (start + probe) % table.capacity;
+        i64 state = load_u8(table.states + slot);
+
+        if (state == 0) { return -1; }
+        if (state == 1 && load_u64(table.ids + slot * 8) == request_id) { return slot; }
+        probe += 1;
+    }
+    return -1;
+}
+
+public fn contains(PendingTable& table, u64 request_id) -> bool { return find(table, request_id) >= 0; }
+
+public fn register(PendingTable&mut table, u64 request_id, i64 deadline_nanos) -> bool {
+    if (!table.valid || request_id == 0 || deadline_nanos < 0 || table.active >= table.capacity) { return false; }
+    if (find(table, request_id) >= 0) { return false; }
+
+    i64 start = start_slot(request_id, table.capacity);
+    i64 first_tombstone = -1;
+    i64 probe = 0;
+
+    while (probe < table.capacity) {
+        i64 slot = (start + probe) % table.capacity;
+        i64 state = load_u8(table.states + slot);
+
+        if (state == 2 && first_tombstone < 0) { first_tombstone = slot; }
+        if (state == 0) {
+            if (first_tombstone >= 0) { slot = first_tombstone; }
+            store_u64(table.ids + slot * 8, request_id);
+            store_i64(table.deadlines + slot * 8, deadline_nanos);
+            store_u8(table.states + slot, 1);
+            table.active += 1;
+            return true;
+        }
+        probe += 1;
+    }
+    if (first_tombstone >= 0) {
+        store_u64(table.ids + first_tombstone * 8, request_id);
+        store_i64(table.deadlines + first_tombstone * 8, deadline_nanos);
+        store_u8(table.states + first_tombstone, 1);
+        table.active += 1;
+        return true;
+    }
+    return false;
+}
+
+public fn complete(PendingTable&mut table, u64 request_id) -> bool {
+    i64 slot = find(table, request_id);
+
+    if (slot < 0) { return false; }
+    store_u8(table.states + slot, 2);
+    table.active -= 1;
+    return true;
+}
+
+/// Removes expired requests and writes as many IDs as fit in `output`.
+public fn expire(
+    PendingTable&mut table,
+    i64 now_nanos,
+    usize output,
+    i64 output_capacity,
+    i64&mut written,
+) -> i64 {
+    *written = 0;
+    if (!table.valid || now_nanos < 0 || output_capacity < 0 || (output_capacity > 0 && output == 0)) {
+        return -1;
+    }
+
+    i64 expired = 0;
+    i64 slot = 0;
+
+    while (slot < table.capacity) {
+        if (load_u8(table.states + slot) == 1 && load_i64(table.deadlines + slot * 8) <= now_nanos) {
+            if (*written < output_capacity) {
+                store_u64(output + *written * 8, load_u64(table.ids + slot * 8));
+                *written += 1;
+            }
+            store_u8(table.states + slot, 2);
+            table.active -= 1;
+            expired += 1;
+        }
+        slot += 1;
+    }
+    return expired;
+}

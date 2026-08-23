@@ -1,0 +1,229 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace ssz::codec;
+
+import ssz::error;
+
+public struct SszWriter {
+    usize output;
+    i64 capacity;
+    i64 cursor;
+    SszError error;
+}
+
+public struct SszReader {
+    usize input;
+    i64 length;
+    i64 cursor;
+    SszError error;
+}
+
+fn load(usize address) -> i64 {
+    unsafe {
+        return (*((address)as u8*const))as i64;
+    }
+}
+
+fn store(usize address, i64 value) {
+    unsafe {
+        *((address)as u8*mut) = value as u8;
+    }
+}
+
+public fn writer(usize output, i64 capacity) -> SszWriter {
+    SszError error = SszError::None;
+
+    if (capacity < 0 || (capacity > 0 && output == 0)) {
+        error = SszError::InvalidInput;
+    }
+    return SszWriter {
+        output: output,
+        capacity: capacity,
+        cursor: 0,
+        error: error,
+    };
+}
+
+public fn reader(usize input, i64 length) -> SszReader {
+    SszError error = SszError::None;
+
+    if (length < 0 || (length > 0 && input == 0)) {
+        error = SszError::InvalidInput;
+    }
+    return SszReader {
+        input: input,
+        length: length,
+        cursor: 0,
+        error: error,
+    };
+}
+
+public fn written(SszWriter& value) -> i64 {
+    return value.cursor;
+}
+
+public fn consumed(SszReader& value) -> i64 {
+    return value.cursor;
+}
+
+public fn writer_status(SszWriter& value) -> SszError {
+    return value.error;
+}
+
+public fn reader_status(SszReader& value) -> SszError {
+    return value.error;
+}
+
+fn reserve_write(SszWriter&mut value, i64 amount) -> bool {
+    if (value.error != SszError::None) {
+        return false;
+    }
+    if (amount < 0 || value.cursor > value.capacity - amount) {
+        value.error = SszError::OutputFull;
+        return false;
+    }
+    return true;
+}
+
+fn reserve_read(SszReader&mut value, i64 amount) -> bool {
+    if (value.error != SszError::None) {
+        return false;
+    }
+    if (amount < 0 || value.cursor > value.length - amount) {
+        value.error = SszError::UnexpectedEnd;
+        return false;
+    }
+    return true;
+}
+
+public fn write_bool(SszWriter&mut value, bool input) -> SszError {
+    if (!reserve_write(value, 1)) { return value.error; }
+    i64 encoded = 0;
+
+    if (input) {
+        encoded = 1;
+    }
+    store(value.output + value.cursor, encoded);
+    value.cursor += 1;
+    return SszError::None;
+}
+
+public fn write_u16(SszWriter&mut value, u16 input) -> SszError {
+    if (!reserve_write(value, 2)) { return value.error; }
+    store(value.output + value.cursor, (input & 255)as i64);
+    store(value.output + value.cursor + 1, ((input >> 8) & 255)as i64);
+    value.cursor += 2;
+    return SszError::None;
+}
+
+public fn write_u32(SszWriter&mut value, u32 input) -> SszError {
+    if (!reserve_write(value, 4)) { return value.error; }
+
+    i64 i = 0;
+
+    while (i < 4) {
+        store(value.output + value.cursor + i, ((input >> (i * 8)) & 255)as i64);
+        i += 1;
+    }
+    value.cursor += 4;
+    return SszError::None;
+}
+
+public fn write_u64(SszWriter&mut value, u64 input) -> SszError {
+    if (!reserve_write(value, 8)) { return value.error; }
+
+    i64 i = 0;
+
+    while (i < 8) {
+        store(value.output + value.cursor + i, ((input >> (i * 8)) & 255)as i64);
+        i += 1;
+    }
+    value.cursor += 8;
+    return SszError::None;
+}
+
+public fn write_bytes(SszWriter&mut value, usize input, i64 length) -> SszError {
+    if (length < 0 || (length > 0 && input == 0)) {
+        value.error = SszError::InvalidInput;
+        return value.error;
+    }
+    if (!reserve_write(value, length)) { return value.error; }
+
+    i64 i = 0;
+
+    while (i < length) {
+        store(value.output + value.cursor + i, load(input + i));
+        i += 1;
+    }
+    value.cursor += length;
+    return SszError::None;
+}
+
+public fn read_bool(SszReader&mut value, bool&mut output) -> SszError {
+    if (!reserve_read(value, 1)) { return value.error; }
+
+    i64 byte = load(value.input + value.cursor);
+
+    if (byte > 1) {
+        value.error = SszError::InvalidBoolean;
+        return value.error;
+    }
+    *output = byte == 1;
+    value.cursor += 1;
+    return SszError::None;
+}
+
+public fn read_u16(SszReader&mut value, u16&mut output) -> SszError {
+    if (!reserve_read(value, 2)) { return value.error; }
+    *output = (load(value.input + value.cursor) | (load(value.input + value.cursor + 1) << 8))as u16;
+    value.cursor += 2;
+    return SszError::None;
+}
+
+public fn read_u32(SszReader&mut value, u32&mut output) -> SszError {
+    if (!reserve_read(value, 4)) { return value.error; }
+
+    u32 result = 0;
+    i64 i = 0;
+
+    while (i < 4) {
+        result |= (load(value.input + value.cursor + i)as u32) << (i * 8);
+        i += 1;
+    }
+    *output = result;
+    value.cursor += 4;
+    return SszError::None;
+}
+
+public fn read_u64(SszReader&mut value, u64&mut output) -> SszError {
+    if (!reserve_read(value, 8)) { return value.error; }
+
+    u64 result = 0;
+    i64 i = 0;
+
+    while (i < 8) {
+        result |= (load(value.input + value.cursor + i)as u64) << (i * 8);
+        i += 1;
+    }
+    *output = result;
+    value.cursor += 8;
+    return SszError::None;
+}
+
+public fn read_bytes(SszReader&mut value, usize output, i64 length) -> SszError {
+    if (length < 0 || (length > 0 && output == 0)) {
+        value.error = SszError::InvalidInput;
+        return value.error;
+    }
+    if (!reserve_read(value, length)) { return value.error; }
+
+    i64 i = 0;
+
+    while (i < length) {
+        store(output + i, load(value.input + value.cursor + i));
+        i += 1;
+    }
+    value.cursor += length;
+    return SszError::None;
+}

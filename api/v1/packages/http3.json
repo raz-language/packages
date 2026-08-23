@@ -1,0 +1,22 @@
+{
+  "name": "http3",
+  "owners": [
+    "raz-language"
+  ],
+  "versions": [
+    {
+      "archive": "packages/http3/0.1.0.dpk",
+      "checksum": "ab8abb1cff46772c",
+      "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/http3/0.1.0.dpk",
+      "metadata": {
+        "description": "Bounded HTTP/3 framing primitives for Raz."
+      },
+      "name": "http3",
+      "owners": [
+        "raz-language"
+      ],
+      "version": "0.1.0",
+      "yanked": false
+    }
+  ]
+}

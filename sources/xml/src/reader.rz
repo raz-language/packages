@@ -1,0 +1,133 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace xml::reader;
+
+import core::bytes;
+
+public enum XmlError { None, End, InvalidInput, UnexpectedEnd, Malformed }
+public enum XmlKind { Text, StartElement, EndElement, EmptyElement, Comment, Declaration }
+
+public struct XmlToken {
+    XmlKind kind;
+    BytesView name;
+    BytesView content;
+    BytesView attributes;
+    i64 offset;
+}
+
+public struct XmlReader { BytesView source; i64 cursor; }
+
+fn load(usize address) -> i64 { unsafe { return (*((address)as u8*const))as i64; } }
+fn space(i64 b) -> bool { return b == 32 || b == 9 || b == 10 || b == 13; }
+fn name_byte(i64 b) -> bool {
+    return (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 95 || b == 45 || b == 58 || b == 46;
+}
+fn match_bytes(usize data, i64 length, i64 offset, i64 a, i64 b, i64 c) -> bool {
+    return offset + 2 < length && load(data + offset) == a && load(data + offset + 1) == b && load(data + offset + 2) == c;
+}
+
+public fn create(usize data, i64 length) -> XmlReader {
+    return XmlReader { source: BytesView { data: data, length: length }, cursor: 0 };
+}
+
+fn find_sequence(XmlReader& reader, i64 start, i64 a, i64 b, i64 c, i64&mut found) -> bool {
+    i64 i = start;
+    while (i + 2 < reader.source.length) {
+        if (match_bytes(reader.source.data, reader.source.length, i, a, b, c)) { *found = i; return true; }
+        i += 1;
+    }
+    return false;
+}
+
+public fn next(XmlReader&mut reader, XmlToken&mut output) -> XmlError {
+    if (reader.source.length < 0 || (reader.source.length > 0 && reader.source.data == 0) || reader.cursor < 0 || reader.cursor > reader.source.length) {
+        return XmlError::InvalidInput;
+    }
+    if (reader.cursor == reader.source.length) { return XmlError::End; }
+    i64 start = reader.cursor;
+    if (load(reader.source.data + start) != 60) {
+        i64 i = start;
+        while (i < reader.source.length && load(reader.source.data + i) != 60) { i += 1; }
+        *output = XmlToken { kind: XmlKind::Text, name: BytesView { data: 0, length: 0 }, content: BytesView { data: reader.source.data + start, length: i - start }, attributes: BytesView { data: 0, length: 0 }, offset: start };
+        reader.cursor = i; return XmlError::None;
+    }
+    if (start + 1 >= reader.source.length) { return XmlError::UnexpectedEnd; }
+    if (match_bytes(reader.source.data, reader.source.length, start + 1, 33, 45, 45)) {
+        i64 end = 0; if (!find_sequence(reader, start + 4, 45, 45, 62, &mut end)) { return XmlError::UnexpectedEnd; }
+        *output = XmlToken { kind: XmlKind::Comment, name: BytesView { data: 0, length: 0 }, content: BytesView { data: reader.source.data + start + 4, length: end - (start + 4) }, attributes: BytesView { data: 0, length: 0 }, offset: start };
+        reader.cursor = end + 3; return XmlError::None;
+    }
+    if (load(reader.source.data + start + 1) == 63) {
+        i64 i = start + 2;
+        while (i + 1 < reader.source.length && !(load(reader.source.data + i) == 63 && load(reader.source.data + i + 1) == 62)) { i += 1; }
+        if (i + 1 >= reader.source.length) { return XmlError::UnexpectedEnd; }
+        *output = XmlToken { kind: XmlKind::Declaration, name: BytesView { data: 0, length: 0 }, content: BytesView { data: reader.source.data + start + 2, length: i - (start + 2) }, attributes: BytesView { data: 0, length: 0 }, offset: start };
+        reader.cursor = i + 2; return XmlError::None;
+    }
+    bool closing = load(reader.source.data + start + 1) == 47;
+    i64 cursor = start + 1; if (closing) { cursor += 1; }
+    while (cursor < reader.source.length && space(load(reader.source.data + cursor))) { cursor += 1; }
+    i64 name_start = cursor;
+    while (cursor < reader.source.length && name_byte(load(reader.source.data + cursor))) { cursor += 1; }
+    if (cursor == name_start) { return XmlError::Malformed; }
+    i64 name_end = cursor;
+    if (closing) {
+        while (cursor < reader.source.length && space(load(reader.source.data + cursor))) { cursor += 1; }
+        if (cursor >= reader.source.length) { return XmlError::UnexpectedEnd; }
+        if (load(reader.source.data + cursor) != 62) { return XmlError::Malformed; }
+        *output = XmlToken { kind: XmlKind::EndElement, name: BytesView { data: reader.source.data + name_start, length: name_end - name_start }, content: BytesView { data: 0, length: 0 }, attributes: BytesView { data: 0, length: 0 }, offset: start };
+        reader.cursor = cursor + 1; return XmlError::None;
+    }
+    i64 attributes_start = cursor;
+    i64 quote = 0;
+    while (cursor < reader.source.length) {
+        i64 b = load(reader.source.data + cursor);
+        if (quote != 0) { if (b == quote) { quote = 0; } cursor += 1; continue; }
+        if (b == 34 || b == 39) { quote = b; cursor += 1; continue; }
+        if (b == 62) {
+            i64 attr_end = cursor; i64 scan = cursor - 1;
+            while (scan >= attributes_start && space(load(reader.source.data + scan))) { scan -= 1; }
+            bool empty = scan >= attributes_start && load(reader.source.data + scan) == 47;
+            if (empty) { attr_end = scan; }
+            XmlKind kind = XmlKind::StartElement;
+            if (empty) { kind = XmlKind::EmptyElement; }
+            *output = XmlToken { kind: kind, name: BytesView { data: reader.source.data + name_start, length: name_end - name_start }, content: BytesView { data: 0, length: 0 }, attributes: BytesView { data: reader.source.data + attributes_start, length: attr_end - attributes_start }, offset: start };
+            reader.cursor = cursor + 1; return XmlError::None;
+        }
+        cursor += 1;
+    }
+    return XmlError::UnexpectedEnd;
+}
+
+public struct XmlAttribute { BytesView name; BytesView value; }
+public struct AttributeReader { BytesView source; i64 cursor; }
+public fn attributes(XmlToken& token) -> AttributeReader { return AttributeReader { source: token.attributes, cursor: 0 }; }
+public fn next_attribute(AttributeReader&mut reader, XmlAttribute&mut output) -> XmlError {
+    usize data = reader.source.data;
+    i64 length = reader.source.length;
+    i64 cursor = reader.cursor;
+    while (cursor < length && space(load(data + cursor))) { cursor += 1; }
+    if (cursor >= length) { reader.cursor = cursor; return XmlError::End; }
+    i64 name_start = cursor;
+    while (cursor < length && name_byte(load(data + cursor))) { cursor += 1; }
+    if (cursor == name_start) { return XmlError::Malformed; }
+    i64 name_end = cursor;
+    while (cursor < length && space(load(data + cursor))) { cursor += 1; }
+    if (cursor >= length || load(data + cursor) != 61) { return XmlError::Malformed; }
+    cursor += 1;
+    while (cursor < length && space(load(data + cursor))) { cursor += 1; }
+    if (cursor >= length) { return XmlError::UnexpectedEnd; }
+    i64 quote = load(data + cursor);
+    if (quote != 34 && quote != 39) { return XmlError::Malformed; }
+    cursor += 1;
+    i64 value_start = cursor;
+    while (cursor < length && load(data + cursor) != quote) { cursor += 1; }
+    if (cursor >= length) { return XmlError::UnexpectedEnd; }
+    *output = XmlAttribute {
+        name: BytesView { data: data + name_start, length: name_end - name_start },
+        value: BytesView { data: data + value_start, length: cursor - value_start }
+    };
+    reader.cursor = cursor + 1;
+    return XmlError::None;
+}

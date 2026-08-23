@@ -5,14 +5,14 @@ version = 1
 name = "alloc"
 version = "1.0.0"
 kind = "static-library"
-path = "../../../raz/library/packages/alloc"
+path = "../../../raz/library/alloc"
 manifest_hash = "8407a47108008e4"
 
 [[package]]
 name = "alloc"
 version = "1.0.0"
 kind = "static-library"
-path = "../../../raz/library/packages/alloc"
+path = "../../../raz/library/alloc"
 manifest_hash = "8407a47108008e4"
 
 [[package]]
@@ -26,34 +26,34 @@ manifest_hash = "827497bae5ec0527"
 name = "core"
 version = "1.0.0"
 kind = "static-library"
-path = "../../../raz/library/packages/core"
+path = "../../../raz/library/core"
 manifest_hash = "5a32b7e3102fa40e"
 
 [[package]]
 name = "core"
 version = "1.0.0"
 kind = "static-library"
-path = "../../../raz/library/packages/core"
+path = "../../../raz/library/core"
 manifest_hash = "5a32b7e3102fa40e"
 
 [[package]]
 name = "core"
 version = "1.0.0"
 kind = "static-library"
-path = "../../../raz/library/packages/core"
+path = "../../../raz/library/core"
 manifest_hash = "5a32b7e3102fa40e"
 
 [[package]]
 name = "core"
 version = "1.0.0"
 kind = "static-library"
-path = "../../../raz/library/packages/core"
+path = "../../../raz/library/core"
 manifest_hash = "5a32b7e3102fa40e"
 
 [[package]]
 name = "std"
 version = "1.0.0"
 kind = "static-library"
-path = "../../../raz/library/packages/std"
+path = "../../../raz/library/std"
 manifest_hash = "ed91c0028f122ac"
 

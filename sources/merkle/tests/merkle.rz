@@ -1,0 +1,49 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import merkle::sha256;
+
+fn main() -> i64 {
+    u8 storage[224];
+    storage[220] = 97;
+    storage[221] = 98;
+
+    if (merkle::sha256::hash_leaf(&storage[220]as usize, 1, &mut storage[0]as usize) != MerkleError::None) {
+        return 1;
+    }
+    if (merkle::sha256::hash_leaf(&storage[221]as usize, 1, &mut storage[32]as usize) != MerkleError::None) {
+        return 2;
+    }
+    if (
+        merkle::sha256::root_from_hashes(
+            &storage[0]as usize,
+            2,
+            &mut storage[64]as usize,
+            64,
+            &mut storage[128]as usize
+        ) != MerkleError::None
+    ) {
+        return 3;
+    }
+    if (merkle::sha256::hash_parent(&storage[0]as usize, &storage[32]as usize, &mut storage[160]as usize) != MerkleError::None) {
+        return 4;
+    }
+    i64 i = 0;
+    while (i < 32) {
+        if (storage[128 + i] != storage[160 + i]) { return 5; }
+        i += 1;
+    }
+    if (!merkle::sha256::verify(
+        &storage[220]as usize,
+        1,
+        0,
+        &storage[32]as usize,
+        1,
+        &storage[160]as usize,
+        &mut storage[64]as usize,
+        64
+    )) {
+        return 6;
+    }
+    return 0;
+}

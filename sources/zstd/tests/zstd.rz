@@ -1,0 +1,13 @@
+import zstd::error;
+import zstd::store;
+
+fn main() -> i64 {
+    u8 input[3] = [114, 97, 122];
+    u8 frame[32];
+    u8 output[3];
+    i64 frame_length = 0;
+    i64 output_length = 0;
+    if (zstd::store::encode(&input[0]as usize, 3, &mut frame[0]as usize, 32, &mut frame_length) != ZstdError::None) { return 1; }
+    if (zstd::store::decode(&frame[0]as usize, frame_length, &mut output[0]as usize, 3, &mut output_length) != ZstdError::None) { return 2; }
+    return 0;
+}

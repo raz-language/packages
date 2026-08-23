@@ -1,0 +1,22 @@
+{
+  "name": "secp256k1",
+  "owners": [
+    "raz-language"
+  ],
+  "versions": [
+    {
+      "archive": "packages/secp256k1/0.1.0.dpk",
+      "checksum": "c135c2ce31e0c527",
+      "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/secp256k1/0.1.0.dpk",
+      "metadata": {
+        "description": "Strict secp256k1 key and signature wire validation for Raz."
+      },
+      "name": "secp256k1",
+      "owners": [
+        "raz-language"
+      ],
+      "version": "0.1.0",
+      "yanked": false
+    }
+  ]
+}

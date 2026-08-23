@@ -1,0 +1,62 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace oauth2::authorization;
+
+import core::bytes;
+import oauth2::error;
+import oauth2::form;
+import oauth2::pkce;
+
+public struct AuthorizationCodeRequest {
+    BytesView client_id;
+    BytesView redirect_uri;
+    BytesView scope;
+    BytesView state;
+    BytesView code_challenge;
+}
+
+fn add(FormWriter&mut writer, usize name, i64 name_length, BytesView value) -> OAuth2Error {
+    return oauth2::form::field(writer, name, name_length, value.data, value.length);
+}
+
+/// Writes the authorization endpoint query without a leading '?'.
+public fn encode_query(
+    AuthorizationCodeRequest& request,
+    usize output,
+    i64 capacity,
+    i64&mut written,
+) -> OAuth2Error {
+    *written = 0;
+    if (
+        request.client_id.length <= 0 || request.client_id.data == 0 ||
+        request.redirect_uri.length <= 0 || request.redirect_uri.data == 0 ||
+        request.state.length <= 0 || request.state.data == 0 ||
+        !oauth2::pkce::valid_s256_challenge(request.code_challenge.data, request.code_challenge.length)
+    ) {
+        return OAuth2Error::InvalidInput;
+    }
+
+    FormWriter writer = oauth2::form::create(output, capacity);
+    u8 response_type[13] = [114, 101, 115, 112, 111, 110, 115, 101, 95, 116, 121, 112, 101];
+    u8 code[4] = [99, 111, 100, 101];
+    u8 client_id[9] = [99, 108, 105, 101, 110, 116, 95, 105, 100];
+    u8 redirect_uri[12] = [114, 101, 100, 105, 114, 101, 99, 116, 95, 117, 114, 105];
+    u8 scope[5] = [115, 99, 111, 112, 101];
+    u8 state[5] = [115, 116, 97, 116, 101];
+    u8 challenge[14] = [99, 111, 100, 101, 95, 99, 104, 97, 108, 108, 101, 110, 103, 101];
+    u8 method[21] = [99, 111, 100, 101, 95, 99, 104, 97, 108, 108, 101, 110, 103, 101, 95, 109, 101, 116, 104, 111, 100];
+    u8 s256[4] = [83, 50, 53, 54];
+
+    OAuth2Error result = oauth2::form::field(&mut writer, &response_type[0]as usize, 13, &code[0]as usize, 4);
+    if (result == OAuth2Error::None) { result = add(&mut writer, &client_id[0]as usize, 9, request.client_id); }
+    if (result == OAuth2Error::None) { result = add(&mut writer, &redirect_uri[0]as usize, 12, request.redirect_uri); }
+    if (result == OAuth2Error::None && request.scope.length > 0) { result = add(&mut writer, &scope[0]as usize, 5, request.scope); }
+    if (result == OAuth2Error::None) { result = add(&mut writer, &state[0]as usize, 5, request.state); }
+    if (result == OAuth2Error::None) { result = add(&mut writer, &challenge[0]as usize, 14, request.code_challenge); }
+    if (result == OAuth2Error::None) { result = oauth2::form::field(&mut writer, &method[0]as usize, 21, &s256[0]as usize, 4); }
+
+    if (result != OAuth2Error::None) { return result; }
+    *written = oauth2::form::written(&writer);
+    return OAuth2Error::None;
+}

@@ -1,0 +1,100 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace secp256k1::signature;
+
+import secp256k1::error;
+
+public struct SignatureView {
+    usize r;
+    i64 r_length;
+    usize s;
+    i64 s_length;
+}
+
+fn load(usize address) -> i64 { unsafe { return (*((address)as u8*const))as i64; } }
+
+fn normalized(usize value, i64 length, usize&mut output, i64&mut output_length) -> bool {
+    if (value == 0 || length <= 0 || length > 33 || (load(value) & 128) != 0) { return false; }
+    if (length > 1 && load(value) == 0) {
+        if ((load(value + 1) & 128) == 0) { return false; }
+        value += 1;
+        length -= 1;
+    }
+    if (length > 32) { return false; }
+    i64 combined = 0;
+    i64 i = 0;
+    while (i < length) { combined = combined | load(value + i); i += 1; }
+    if (combined == 0) { return false; }
+    *output = value;
+    *output_length = length;
+    return true;
+}
+
+fn scalar_below_order(usize value, i64 length) -> bool {
+    if (length < 32) { return true; }
+    u8 order[32] = [
+        255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 254,
+        186, 174, 220, 230, 175, 72, 160, 59,
+        191, 210, 94, 140, 208, 54, 65, 65,
+    ];
+    i64 i = 0;
+    while (i < 32) {
+        i64 left = load(value + i);
+        i64 right = order[i]as i64;
+        if (left < right) { return true; }
+        if (left > right) { return false; }
+        i += 1;
+    }
+    return false;
+}
+
+public fn parse_der(usize signature, i64 length, SignatureView&mut output) -> SecpError {
+    if (signature == 0 || length < 8 || length > 72) { return SecpError::InvalidSignatureEncoding; }
+    if (load(signature) != 48 || load(signature + 1) != length - 2 || load(signature + 2) != 2) {
+        return SecpError::InvalidSignatureEncoding;
+    }
+    i64 r_length = load(signature + 3);
+    i64 s_tag = 4 + r_length;
+    if (r_length <= 0 || s_tag + 2 > length || load(signature + s_tag) != 2) {
+        return SecpError::InvalidSignatureEncoding;
+    }
+    i64 s_length = load(signature + s_tag + 1);
+    if (s_length <= 0 || s_tag + 2 + s_length != length) { return SecpError::InvalidSignatureEncoding; }
+    usize normalized_r = 0;
+    usize normalized_s = 0;
+    i64 normalized_r_length = 0;
+    i64 normalized_s_length = 0;
+    if (!normalized(signature + 4, r_length, &mut normalized_r, &mut normalized_r_length) ||
+        !normalized(signature + s_tag + 2, s_length, &mut normalized_s, &mut normalized_s_length) ||
+        !scalar_below_order(normalized_r, normalized_r_length) ||
+        !scalar_below_order(normalized_s, normalized_s_length)) {
+        return SecpError::InvalidSignatureEncoding;
+    }
+    output.r = normalized_r;
+    output.r_length = normalized_r_length;
+    output.s = normalized_s;
+    output.s_length = normalized_s_length;
+    return SecpError::None;
+}
+
+public fn is_low_s(SignatureView& signature) -> bool {
+    if (signature.s_length < 32) { return true; }
+    if (signature.s_length != 32) { return false; }
+    u8 half_order[32] = [
+        127, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 255,
+        93, 87, 110, 115, 87, 164, 80, 29,
+        223, 233, 47, 70, 104, 27, 32, 160,
+    ];
+    i64 i = 0;
+    while (i < 32) {
+        i64 left = load(signature.s + i);
+        i64 right = half_order[i]as i64;
+        if (left < right) { return true; }
+        if (left > right) { return false; }
+        i += 1;
+    }
+    return true;
+}

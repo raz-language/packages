@@ -1,0 +1,12 @@
+import redis::command;
+import redis::error;
+
+fn main() -> i64 {
+    u8 get[3] = [71, 69, 84];
+    u8 key[3] = [107, 101, 121];
+    u8 output[32];
+    CommandWriter writer = redis::command::begin(&mut output[0]as usize, 32, 2);
+    if (redis::command::argument(&mut writer, &get[0]as usize, 3) != RespError::None) { return 1; }
+    if (redis::command::argument(&mut writer, &key[0]as usize, 3) != RespError::None) { return 2; }
+    return 0;
+}

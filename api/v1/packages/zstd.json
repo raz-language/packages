@@ -1,0 +1,22 @@
+{
+  "name": "zstd",
+  "owners": [
+    "raz-language"
+  ],
+  "versions": [
+    {
+      "archive": "packages/zstd/0.1.0.dpk",
+      "checksum": "ae9d688b6292f3c0",
+      "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/zstd/0.1.0.dpk",
+      "metadata": {
+        "description": "Bounded Zstandard frame support for Raz."
+      },
+      "name": "zstd",
+      "owners": [
+        "raz-language"
+      ],
+      "version": "0.1.0",
+      "yanked": false
+    }
+  ]
+}

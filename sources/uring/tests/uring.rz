@@ -1,0 +1,13 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import uring::operation;
+import uring::queue;
+
+fn main() -> i64 {
+    Submission entries[2];
+    SubmissionQueue queue = uring::queue::submission_queue(&mut entries[0]as usize, 2);
+    if (uring::queue::submit(&mut queue, uring::operation::nop(7)) != OperationError::None) { return 1; }
+    if (uring::queue::submit(&mut queue, uring::operation::nop(7)) != OperationError::None) { return 2; }
+    return 0;
+}

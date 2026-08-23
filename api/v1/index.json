@@ -13,10 +13,58 @@
       ]
     },
     {
+      "description": "Allocation-free Bitcoin-alphabet Base58 for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "base58",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "description": "Strict BIP-173 Bech32 and BIP-350 Bech32m codecs for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "bech32",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "description": "Caller-buffered arbitrary-precision unsigned integer arithmetic for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "bigint",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
       "description": "An allocation-free CBOR codec for Raz.",
       "latest": "0.1.0",
       "license": "",
       "name": "cbor",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "description": "Stable package-level LZ4 block compression for Raz with caller-owned buffers.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "compression",
       "owners": [
         "raz-language"
       ],
@@ -63,10 +111,46 @@
       ]
     },
     {
+      "description": "Checked fixed-scale decimal arithmetic for finance and deterministic applications.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "decimal",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "description": "Bounded DNS wire-format and resolution helpers for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "dns",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
       "description": "Allocation-free binary-to-text codecs and checksums for Raz.",
       "latest": "0.1.0",
       "license": "",
       "name": "encoding",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "description": "Bounded GraphQL document and JSON-envelope helpers for Raz clients and gateways.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "graphql",
       "owners": [
         "raz-language"
       ],
@@ -84,6 +168,18 @@
       ],
       "versions": [
         "0.2.0"
+      ]
+    },
+    {
+      "description": "Bounded HTTP/3 framing primitives for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "http3",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
       ]
     },
     {
@@ -111,6 +207,43 @@
       ]
     },
     {
+      "description": "Deterministic SHA-256 Merkle trees for Raz.",
+      "latest": "0.2.0",
+      "license": "",
+      "name": "merkle",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0",
+        "0.2.0"
+      ]
+    },
+    {
+      "description": "Allocation-free concurrent metrics primitives for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "metrics",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "description": "Owned anonymous virtual-memory mappings for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "mmap",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
       "description": "An allocation-free MessagePack codec for Raz.",
       "latest": "0.1.0",
       "license": "",
@@ -127,6 +260,18 @@
       "latest": "0.1.0",
       "license": "",
       "name": "multipart",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "description": "OAuth 2.0 authorization-code helpers with S256 Proof Key for Code Exchange (PKCE).",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "oauth2",
       "owners": [
         "raz-language"
       ],
@@ -160,6 +305,30 @@
       ]
     },
     {
+      "description": "Bounded QUIC wire primitives for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "quic",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "description": "Zero-copy RESP2/RESP3 protocol primitives for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "redis",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
       "description": "`regex` is the official allocation-conscious regular-expression package for Raz.",
       "latest": "0.2.1",
       "license": "",
@@ -170,6 +339,42 @@
       "versions": [
         "0.2.0",
         "0.2.1"
+      ]
+    },
+    {
+      "description": "Canonical Recursive Length Prefix encoding for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "rlp",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "description": "Transport-neutral bounded RPC framing for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "rpc",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "description": "Strict secp256k1 key and signature wire validation for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "secp256k1",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
       ]
     },
     {
@@ -186,14 +391,15 @@
     },
     {
       "description": "`serde` defines Raz's format-neutral serialization contracts.",
-      "latest": "0.2.0",
+      "latest": "0.2.1",
       "license": "",
       "name": "serde",
       "owners": [
         "raz-language"
       ],
       "versions": [
-        "0.2.0"
+        "0.2.0",
+        "0.2.1"
       ]
     },
     {
@@ -210,15 +416,28 @@
       ]
     },
     {
-      "description": "Reusable assertions, deterministic property generators, shrinking, and benchmark statistics for Raz.",
+      "description": "SimpleSerialize primitives and tree hashing for Raz.",
       "latest": "0.1.0",
+      "license": "",
+      "name": "ssz",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "description": "Reusable assertions, deterministic property generators, shrinking, and benchmark statistics for Raz.",
+      "latest": "0.2.0",
       "license": "",
       "name": "testing",
       "owners": [
         "raz-language"
       ],
       "versions": [
-        "0.1.0"
+        "0.1.0",
+        "0.2.0"
       ]
     },
     {
@@ -234,6 +453,30 @@
       ]
     },
     {
+      "description": "Allocation-free distributed tracing primitives for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "tracing",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "description": "Allocation-free io_uring-style operation and queue primitives for Raz runtimes.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "uring",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
       "description": "Fast UUID primitives for Raz.",
       "latest": "0.2.0",
       "license": "",
@@ -243,6 +486,30 @@
       ],
       "versions": [
         "0.2.0"
+      ]
+    },
+    {
+      "description": "Allocation-free WebAssembly Component Model binary inspection for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "wasm-component",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "description": "Bounded WebAssembly core execution primitives for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "wasm-runtime",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
       ]
     },
     {
@@ -258,10 +525,34 @@
       ]
     },
     {
+      "description": "Streaming zero-copy XML tokenizer and attribute reader for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "xml",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
       "description": "A bounded block-style YAML 1.2 core for Raz.",
       "latest": "0.1.0",
       "license": "",
       "name": "yaml",
+      "owners": [
+        "raz-language"
+      ],
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "description": "Bounded Zstandard frame support for Raz.",
+      "latest": "0.1.0",
+      "license": "",
+      "name": "zstd",
       "owners": [
         "raz-language"
       ],

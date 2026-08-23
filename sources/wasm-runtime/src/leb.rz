@@ -1,0 +1,45 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace wasm_runtime::leb;
+
+import wasm_runtime::error;
+
+fn load(usize address) -> i64 { unsafe { return (*((address)as u8*const))as i64; } }
+
+fn read_signed(usize input, i64 length, i64 maximum_bytes, i64&mut value, i64&mut consumed) -> RuntimeError {
+    *value = 0;
+    *consumed = 0;
+    if (input == 0 || length <= 0) { return RuntimeError::UnexpectedEnd; }
+    u64 result = 0;
+    i64 shift = 0;
+    i64 i = 0;
+    i64 byte = 0;
+    while (i < length && i < maximum_bytes) {
+        byte = load(input + i);
+        result = result | (((byte & 127)as u64) << shift);
+        shift += 7;
+        i += 1;
+        if ((byte & 128) == 0) {
+            if (shift < 64 && (byte & 64) != 0) {
+                result = result | (18446744073709551615 << shift);
+            }
+            *value = result as i64;
+            *consumed = i;
+            return RuntimeError::None;
+        }
+    }
+    if (i >= length) { return RuntimeError::UnexpectedEnd; }
+    return RuntimeError::InvalidLeb128;
+}
+
+public fn read_i32(usize input, i64 length, i64&mut value, i64&mut consumed) -> RuntimeError {
+    RuntimeError error = read_signed(input, length, 5, value, consumed);
+    if (error != RuntimeError::None) { return error; }
+    if (*value < -2147483648 || *value > 2147483647) { return RuntimeError::InvalidLeb128; }
+    return RuntimeError::None;
+}
+
+public fn read_i64(usize input, i64 length, i64&mut value, i64&mut consumed) -> RuntimeError {
+    return read_signed(input, length, 10, value, consumed);
+}

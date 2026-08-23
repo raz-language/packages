@@ -1,0 +1,14 @@
+# Copyright 2026 Mario Vinciguerra
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "package-application-protocols-tests"
+version = "0.1.0"
+kind = "executable"
+entry = "src/main.rz"
+
+[dependencies]
+core = "../../../raz/library/core"
+http3 = "../../sources/http3"
+redis = "../../sources/redis"
+wasm_runtime = "../../sources/wasm-runtime"

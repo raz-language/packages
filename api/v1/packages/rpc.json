@@ -1,0 +1,22 @@
+{
+  "name": "rpc",
+  "owners": [
+    "raz-language"
+  ],
+  "versions": [
+    {
+      "archive": "packages/rpc/0.1.0.dpk",
+      "checksum": "e707ba92235564bb",
+      "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/rpc/0.1.0.dpk",
+      "metadata": {
+        "description": "Transport-neutral bounded RPC framing for Raz."
+      },
+      "name": "rpc",
+      "owners": [
+        "raz-language"
+      ],
+      "version": "0.1.0",
+      "yanked": false
+    }
+  ]
+}

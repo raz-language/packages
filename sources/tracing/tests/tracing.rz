@@ -1,0 +1,27 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import tracing::span;
+import tracing::traceparent;
+
+fn main() -> i64 {
+    u8 name[4] = [116, 101, 115, 116];
+    Tracer tracer = tracing::span::create(42);
+    Span span = tracing::span::start_root(&mut tracer, &name[0]as usize, 4, true);
+    u8 header[55];
+    i64 written = 0;
+
+    if (tracing::traceparent::encode(&span.context, &mut header[0]as usize, 55, &mut written) != TraceparentError::None) {
+        return 1;
+    }
+
+    SpanContext decoded;
+
+    if (tracing::traceparent::decode(&header[0]as usize, written, &mut decoded) != TraceparentError::None) {
+        return 2;
+    }
+    if (decoded.span_id != span.context.span_id || !tracing::span::finish(&mut span, SpanStatus::Ok)) {
+        return 3;
+    }
+    return 0;
+}

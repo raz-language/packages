@@ -1,0 +1,20 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace ssz;
+
+public import ssz::error;
+public import ssz::codec;
+public import ssz::merkle;
+
+public fn version_major() -> i64 {
+    return 0;
+}
+
+public fn version_minor() -> i64 {
+    return 1;
+}
+
+public fn version_patch() -> i64 {
+    return 0;
+}

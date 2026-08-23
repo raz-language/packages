@@ -1,0 +1,14 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace http3;
+
+public import http3::error;
+public import http3::frame;
+public import http3::settings;
+public import http3::stream;
+public import http3::message;
+
+public fn version_major() -> i64 { return 0; }
+public fn version_minor() -> i64 { return 1; }
+public fn version_patch() -> i64 { return 0; }

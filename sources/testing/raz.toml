@@ -3,13 +3,13 @@
 
 [package]
 name = "testing"
-version = "0.1.0"
+version = "0.2.0"
 kind = "static-library"
 entry = "src/lib.rz"
 
 [dependencies]
-alloc = "../../../raz/library/packages/alloc"
-core = "../../../raz/library/packages/core"
+alloc = "../../../raz/library/alloc"
+core = "../../../raz/library/core"
 
 [profile.debug]
 optimization = 0

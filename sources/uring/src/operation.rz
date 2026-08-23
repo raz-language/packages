@@ -1,0 +1,112 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace uring::operation;
+
+public enum Opcode {
+    Nop,
+    Read,
+    Write,
+    Fsync,
+    PollAdd,
+    Timeout,
+    Accept,
+    Connect,
+    Close,
+}
+
+public enum OperationError {
+    None,
+    InvalidInput,
+    QueueFull,
+    QueueEmpty,
+}
+
+/// Transport-neutral form of one io_uring-style operation. A platform adapter
+/// can lower it to a kernel SQE without retaining pointers to this descriptor.
+public struct Submission {
+    Opcode opcode;
+    i64 descriptor;
+    u64 offset;
+    usize address;
+    i64 length;
+    u64 user_data;
+    i64 flags;
+}
+
+public struct Completion {
+    u64 user_data;
+    i64 result;
+    i64 flags;
+}
+
+fn valid_common(i64 descriptor, u64 user_data) -> bool {
+    return descriptor >= 0 && user_data != 0;
+}
+
+public fn nop(u64 user_data) -> Submission {
+    return Submission {
+        opcode: Opcode::Nop,
+        descriptor: -1,
+        offset: 0,
+        address: 0,
+        length: 0,
+        user_data: user_data,
+        flags: 0,
+    };
+}
+
+public fn read(i64 descriptor, u64 offset, usize output, i64 length, u64 user_data) -> Submission {
+    if (!valid_common(descriptor, user_data) || length < 0 || (length > 0 && output == 0)) {
+        return nop(0);
+    }
+    return Submission {
+        opcode: Opcode::Read,
+        descriptor: descriptor,
+        offset: offset,
+        address: output,
+        length: length,
+        user_data: user_data,
+        flags: 0,
+    };
+}
+
+public fn write(i64 descriptor, u64 offset, usize input, i64 length, u64 user_data) -> Submission {
+    Submission result = read(descriptor, offset, input, length, user_data);
+    result.opcode = Opcode::Write;
+    return result;
+}
+
+public fn fsync(i64 descriptor, u64 user_data) -> Submission {
+    if (!valid_common(descriptor, user_data)) { return nop(0); }
+    Submission result = nop(user_data);
+    result.opcode = Opcode::Fsync;
+    result.descriptor = descriptor;
+    return result;
+}
+
+public fn close(i64 descriptor, u64 user_data) -> Submission {
+    Submission result = fsync(descriptor, user_data);
+    result.opcode = Opcode::Close;
+    return result;
+}
+
+public fn timeout(usize timespec, u64 user_data) -> Submission {
+    if (timespec == 0 || user_data == 0) { return nop(0); }
+    Submission result = nop(user_data);
+    result.opcode = Opcode::Timeout;
+    result.address = timespec;
+    result.length = 1;
+    return result;
+}
+
+public fn valid(Submission& submission) -> bool {
+    if (submission.user_data == 0) { return false; }
+    if (submission.opcode == Opcode::Nop) { return true; }
+    if (submission.opcode == Opcode::Timeout) { return submission.address != 0; }
+    if (submission.descriptor < 0) { return false; }
+    if (submission.opcode == Opcode::Read || submission.opcode == Opcode::Write) {
+        return submission.length >= 0 && (submission.length == 0 || submission.address != 0);
+    }
+    return true;
+}

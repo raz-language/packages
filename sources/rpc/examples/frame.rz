@@ -1,0 +1,23 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import rpc::error;
+import rpc::frame;
+
+fn main() -> i64 {
+    u8 output[32];
+    FrameHeader header = FrameHeader {
+        kind: RpcKind::Notification,
+        flags: 0,
+        method: 1,
+        request_id: 0,
+        status: 0,
+        payload_length: 0,
+        payload_crc32: 0,
+    };
+    i64 written = 0;
+    if (rpc::frame::encode(&header, 0, 0, &mut output[0]as usize, 32, &mut written) != RpcError::None) {
+        return 1;
+    }
+    return 0;
+}

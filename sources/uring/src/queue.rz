@@ -1,0 +1,165 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace uring::queue;
+
+import uring::operation;
+
+public struct SubmissionQueue {
+    usize entries;
+    i64 capacity;
+    i64 head;
+    i64 tail;
+    i64 length;
+    bool valid;
+}
+
+public struct CompletionQueue {
+    usize entries;
+    i64 capacity;
+    i64 head;
+    i64 tail;
+    i64 length;
+    bool valid;
+}
+
+fn store_i64(usize address, i64 value) { unsafe { *((address)as i64*mut) = value; } }
+fn store_u64(usize address, u64 value) { unsafe { *((address)as u64*mut) = value; } }
+fn store_usize(usize address, usize value) { unsafe { *((address)as usize*mut) = value; } }
+fn load_i64(usize address) -> i64 { unsafe { return *((address)as i64*const); } }
+fn load_u64(usize address) -> u64 { unsafe { return *((address)as u64*const); } }
+fn load_usize(usize address) -> usize { unsafe { return *((address)as usize*const); } }
+
+fn opcode_value(Opcode opcode) -> i64 {
+    if (opcode == Opcode::Nop) { return 0; }
+    if (opcode == Opcode::Read) { return 1; }
+    if (opcode == Opcode::Write) { return 2; }
+    if (opcode == Opcode::Fsync) { return 3; }
+    if (opcode == Opcode::PollAdd) { return 4; }
+    if (opcode == Opcode::Timeout) { return 5; }
+    if (opcode == Opcode::Accept) { return 6; }
+    if (opcode == Opcode::Connect) { return 7; }
+    return 8;
+}
+
+fn value_opcode(i64 value) -> Opcode {
+    if (value == 1) { return Opcode::Read; }
+    if (value == 2) { return Opcode::Write; }
+    if (value == 3) { return Opcode::Fsync; }
+    if (value == 4) { return Opcode::PollAdd; }
+    if (value == 5) { return Opcode::Timeout; }
+    if (value == 6) { return Opcode::Accept; }
+    if (value == 7) { return Opcode::Connect; }
+    if (value == 8) { return Opcode::Close; }
+    return Opcode::Nop;
+}
+
+fn submission_address(SubmissionQueue& queue, i64 index) -> usize {
+    return queue.entries + index * 56;
+}
+
+fn completion_address(CompletionQueue& queue, i64 index) -> usize {
+    return queue.entries + index * 24;
+}
+
+fn store_submission(usize entry, Submission& submission) {
+    store_i64(entry + 0, opcode_value(submission.opcode));
+    store_i64(entry + 8, submission.descriptor);
+    store_u64(entry + 16, submission.offset);
+    store_usize(entry + 24, submission.address);
+    store_i64(entry + 32, submission.length);
+    store_u64(entry + 40, submission.user_data);
+    store_i64(entry + 48, submission.flags);
+}
+
+fn load_submission(usize entry, Submission&mut output) {
+    output.opcode = value_opcode(load_i64(entry + 0));
+    output.descriptor = load_i64(entry + 8);
+    output.offset = load_u64(entry + 16);
+    output.address = load_usize(entry + 24);
+    output.length = load_i64(entry + 32);
+    output.user_data = load_u64(entry + 40);
+    output.flags = load_i64(entry + 48);
+}
+
+fn store_completion(usize entry, Completion& completion) {
+    store_u64(entry + 0, completion.user_data);
+    store_i64(entry + 8, completion.result);
+    store_i64(entry + 16, completion.flags);
+}
+
+fn load_completion(usize entry, Completion&mut output) {
+    output.user_data = load_u64(entry + 0);
+    output.result = load_i64(entry + 8);
+    output.flags = load_i64(entry + 16);
+}
+
+public fn submission_queue(usize storage, i64 capacity) -> SubmissionQueue {
+    return SubmissionQueue {
+        entries: storage,
+        capacity: capacity,
+        head: 0,
+        tail: 0,
+        length: 0,
+        valid: storage != 0 && capacity > 0,
+    };
+}
+
+public fn completion_queue(usize storage, i64 capacity) -> CompletionQueue {
+    return CompletionQueue {
+        entries: storage,
+        capacity: capacity,
+        head: 0,
+        tail: 0,
+        length: 0,
+        valid: storage != 0 && capacity > 0,
+    };
+}
+
+public fn submission_length(SubmissionQueue& queue) -> i64 { return queue.length; }
+public fn completion_length(CompletionQueue& queue) -> i64 { return queue.length; }
+
+public fn submit(SubmissionQueue&mut queue, Submission submission) -> OperationError {
+    if (!queue.valid || !uring::operation::valid(&submission)) { return OperationError::InvalidInput; }
+    if (queue.length >= queue.capacity) { return OperationError::QueueFull; }
+    store_submission(submission_address(queue, queue.tail), &submission);
+    queue.tail = (queue.tail + 1) % queue.capacity;
+    queue.length += 1;
+    return OperationError::None;
+}
+
+public fn next_submission(SubmissionQueue&mut queue, Submission&mut output) -> OperationError {
+    if (!queue.valid) { return OperationError::InvalidInput; }
+    if (queue.length <= 0) { return OperationError::QueueEmpty; }
+    load_submission(submission_address(queue, queue.head), output);
+    queue.head = (queue.head + 1) % queue.capacity;
+    queue.length -= 1;
+    return OperationError::None;
+}
+
+public fn complete(CompletionQueue&mut queue, Completion completion) -> OperationError {
+    if (!queue.valid || completion.user_data == 0) { return OperationError::InvalidInput; }
+    if (queue.length >= queue.capacity) { return OperationError::QueueFull; }
+    store_completion(completion_address(queue, queue.tail), &completion);
+    queue.tail = (queue.tail + 1) % queue.capacity;
+    queue.length += 1;
+    return OperationError::None;
+}
+
+public fn next_completion(CompletionQueue&mut queue, Completion&mut output) -> OperationError {
+    if (!queue.valid) { return OperationError::InvalidInput; }
+    if (queue.length <= 0) { return OperationError::QueueEmpty; }
+    load_completion(completion_address(queue, queue.head), output);
+    queue.head = (queue.head + 1) % queue.capacity;
+    queue.length -= 1;
+    return OperationError::None;
+}
+
+public fn reset(SubmissionQueue&mut submissions, CompletionQueue&mut completions) {
+    submissions.head = 0;
+    submissions.tail = 0;
+    submissions.length = 0;
+    completions.head = 0;
+    completions.tail = 0;
+    completions.length = 0;
+}

@@ -7,13 +7,14 @@ public import testing::assertions;
 public import testing::random;
 public import testing::property;
 public import testing::benchmark;
+public import testing::fuzz;
 
 public fn version_major() -> i64 {
     return 0;
 }
 
 public fn version_minor() -> i64 {
-    return 1;
+    return 2;
 }
 
 public fn version_patch() -> i64 {

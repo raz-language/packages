@@ -1,0 +1,13 @@
+import bigint;
+
+fn main() -> i64 {
+    u64 a_storage[2]; u64 b_storage[2]; u64 out_storage[3];
+    BigUint a = bigint::init(&mut a_storage[0]as usize, 2);
+    BigUint b = bigint::init(&mut b_storage[0]as usize, 2);
+    BigUint out = bigint::init(&mut out_storage[0]as usize, 3);
+    if (bigint::from_u64(&mut a, 1000) != BigIntError::None) { return 1; }
+    if (bigint::from_u64(&mut b, 24) != BigIntError::None) { return 2; }
+    if (bigint::add(&a, &b, &mut out) != BigIntError::None) { return 3; }
+    if (out.length == 1) { return 0; }
+    return 4;
+}

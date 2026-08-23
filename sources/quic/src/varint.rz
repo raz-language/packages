@@ -1,0 +1,56 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace quic::varint;
+
+import quic::error;
+
+public const u64 MAX_VALUE = 4611686018427387903;
+
+fn load(usize address) -> u64 { unsafe { return (*((address)as u8*const))as u64; } }
+fn store(usize address, u64 value) { unsafe { *((address)as u8*mut) = value as u8; } }
+
+public fn encoded_length(u64 value) -> i64 {
+    if (value < 64) { return 1; }
+    if (value < 16384) { return 2; }
+    if (value < 1073741824) { return 4; }
+    if (value <= MAX_VALUE) { return 8; }
+    return 0;
+}
+
+public fn write(u64 value, usize output, i64 capacity, i64&mut written) -> QuicError {
+    *written = 0;
+    i64 length = encoded_length(value);
+    if (length == 0) { return QuicError::InvalidVarint; }
+    if (output == 0 || capacity < length) { return QuicError::OutputFull; }
+    i64 i = length - 1;
+    u64 remaining = value;
+    while (i >= 0) {
+        store(output + i, remaining & 255);
+        remaining = remaining >> 8;
+        i -= 1;
+    }
+    if (length == 2) { store(output, load(output) | 64); }
+    if (length == 4) { store(output, load(output) | 128); }
+    if (length == 8) { store(output, load(output) | 192); }
+    *written = length;
+    return QuicError::None;
+}
+
+public fn read(usize input, i64 length, u64&mut value, i64&mut consumed) -> QuicError {
+    *value = 0;
+    *consumed = 0;
+    if (input == 0 || length <= 0) { return QuicError::UnexpectedEnd; }
+    u64 first = load(input);
+    i64 count = 1 << ((first >> 6)as i64);
+    if (count > length) { return QuicError::UnexpectedEnd; }
+    u64 result = first & 63;
+    i64 i = 1;
+    while (i < count) {
+        result = (result << 8) | load(input + i);
+        i += 1;
+    }
+    *value = result;
+    *consumed = count;
+    return QuicError::None;
+}

@@ -1,0 +1,13 @@
+# Copyright 2026 Mario Vinciguerra
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "package-observability-rpc-tests"
+version = "0.1.0"
+kind = "executable"
+entry = "src/main.rz"
+
+[dependencies]
+metrics = "../../sources/metrics"
+rpc = "../../sources/rpc"
+tracing = "../../sources/tracing"

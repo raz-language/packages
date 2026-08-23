@@ -1,0 +1,14 @@
+{
+  "archive": "packages/redis/0.1.0.dpk",
+  "checksum": "6ba84df250dffdfc",
+  "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/redis/0.1.0.dpk",
+  "metadata": {
+    "description": "Zero-copy RESP2/RESP3 protocol primitives for Raz."
+  },
+  "name": "redis",
+  "owners": [
+    "raz-language"
+  ],
+  "version": "0.1.0",
+  "yanked": false
+}

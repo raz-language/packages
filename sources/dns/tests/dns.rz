@@ -1,0 +1,16 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import dns::error;
+import dns::message;
+
+fn main() -> i64 {
+    u8 domain[11] = [101, 120, 97, 109, 112, 108, 101, 46, 99, 111, 109];
+    u8 packet[512];
+    QueryOptions options = dns::message::default_options(0x1234);
+    i64 written = 0;
+    if (dns::message::encode_query(&domain[0]as usize, 11, TYPE_AAAA, &options, &mut packet[0]as usize, 512, &mut written) != DnsError::None) { return 1; }
+    Header header;
+    if (dns::message::parse_header(&packet[0]as usize, written, &mut header) != DnsError::None || header.id != 0x1234 || header.questions != 1) { return 2; }
+    return 0;
+}

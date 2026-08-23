@@ -1,0 +1,22 @@
+{
+  "name": "dns",
+  "owners": [
+    "raz-language"
+  ],
+  "versions": [
+    {
+      "archive": "packages/dns/0.1.0.dpk",
+      "checksum": "07fa0349b7486711",
+      "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/dns/0.1.0.dpk",
+      "metadata": {
+        "description": "Bounded DNS wire-format and resolution helpers for Raz."
+      },
+      "name": "dns",
+      "owners": [
+        "raz-language"
+      ],
+      "version": "0.1.0",
+      "yanked": false
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "tracing",
+  "owners": [
+    "raz-language"
+  ],
+  "versions": [
+    {
+      "archive": "packages/tracing/0.1.0.dpk",
+      "checksum": "cfe147351091733b",
+      "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/tracing/0.1.0.dpk",
+      "metadata": {
+        "description": "Allocation-free distributed tracing primitives for Raz."
+      },
+      "name": "tracing",
+      "owners": [
+        "raz-language"
+      ],
+      "version": "0.1.0",
+      "yanked": false
+    }
+  ]
+}

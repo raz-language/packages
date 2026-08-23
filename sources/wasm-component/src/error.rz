@@ -1,0 +1,16 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace wasm_component::error;
+
+public enum ComponentError {
+    None,
+    End,
+    InvalidInput,
+    InvalidMagic,
+    UnsupportedEncoding,
+    InvalidLeb128,
+    InvalidSection,
+    InvalidUtf8,
+    UnexpectedEnd,
+}

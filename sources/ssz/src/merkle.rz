@@ -1,0 +1,139 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace ssz::merkle;
+
+import crypto::hash::sha256;
+import ssz::error;
+
+fn load(usize address) -> i64 {
+    unsafe {
+        return (*((address)as u8*const))as i64;
+    }
+}
+
+fn store(usize address, i64 value) {
+    unsafe {
+        *((address)as u8*mut) = value as u8;
+    }
+}
+
+fn copy(usize destination, usize source, i64 length) {
+    i64 i = 0;
+
+    while (i < length) {
+        store(destination + i, load(source + i));
+        i += 1;
+    }
+}
+
+fn zero(usize destination, i64 length) {
+    i64 i = 0;
+
+    while (i < length) {
+        store(destination + i, 0);
+        i += 1;
+    }
+}
+
+fn hash_pair(usize left, usize right, usize output) -> SszError {
+    crypto::hash::sha256::Sha256 context;
+
+    crypto::hash::sha256::init(&mut context);
+    if (!crypto::hash::sha256::update(&mut context, left, 32)) { return SszError::HashFailure; }
+    if (!crypto::hash::sha256::update(&mut context, right, 32)) { return SszError::HashFailure; }
+    if (!crypto::hash::sha256::final(&mut context, output)) { return SszError::HashFailure; }
+    return SszError::None;
+}
+
+fn power_of_two(i64 value) -> i64 {
+    i64 result = 1;
+
+    while (result < value) {
+        if (result > 144115188075855871) {
+            return -1;
+        }
+        result *= 2;
+    }
+    return result;
+}
+
+/// SSZ merkleization over contiguous 32-byte chunks, padded to `limit`.
+public fn merkleize(
+    usize chunks,
+    i64 count,
+    i64 limit,
+    usize workspace,
+    i64 workspace_capacity,
+    usize output,
+) -> SszError {
+    if (
+        count < 0 ||
+        limit < count ||
+        output == 0 ||
+        workspace_capacity < 0 ||
+        (count > 0 && chunks == 0)
+    ) {
+        return SszError::InvalidInput;
+    }
+
+    i64 requested = limit;
+
+    if (requested < 1) { requested = 1; }
+
+    i64 slots = power_of_two(requested);
+
+    if (slots < 0 || slots > 288230376151711743) {
+        return SszError::LimitExceeded;
+    }
+
+    i64 required = slots * 32;
+
+    if (workspace == 0 || workspace_capacity < required) {
+        return SszError::WorkspaceFull;
+    }
+    zero(workspace, required);
+    if (count > 0) {
+        copy(workspace, chunks, count * 32);
+    }
+
+    i64 width = slots;
+
+    while (width > 1) {
+        i64 parents = width / 2;
+        i64 i = 0;
+
+        while (i < parents) {
+            SszError error = hash_pair(
+                workspace + i * 64,
+                workspace + i * 64 + 32,
+                workspace + i * 32
+            );
+
+            if (error != SszError::None) { return error; }
+            i += 1;
+        }
+        width = parents;
+    }
+    copy(output, workspace, 32);
+    return SszError::None;
+}
+
+/// Mixes a list length into an SSZ Merkle root.
+public fn mix_in_length(usize root, u64 length, usize output) -> SszError {
+    if (root == 0 || output == 0) {
+        return SszError::InvalidInput;
+    }
+
+    u8 length_chunk[32];
+
+    zero(&mut length_chunk[0]as usize, 32);
+
+    i64 i = 0;
+
+    while (i < 8) {
+        store((&mut length_chunk[0]as usize) + i, ((length >> (i * 8)) & 255)as i64);
+        i += 1;
+    }
+    return hash_pair(root, &length_chunk[0]as usize, output);
+}

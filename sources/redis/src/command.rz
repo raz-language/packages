@@ -1,0 +1,97 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace redis::command;
+
+import redis::error;
+
+public struct CommandWriter {
+    usize output;
+    i64 capacity;
+    i64 offset;
+    i64 expected_arguments;
+    i64 arguments;
+    bool valid;
+}
+
+fn store(usize address, i64 value) { unsafe { *((address)as u8*mut) = value as u8; } }
+fn load(usize address) -> i64 { unsafe { return (*((address)as u8*const))as i64; } }
+
+fn byte(CommandWriter&mut writer, i64 value) -> bool {
+    if (!writer.valid || writer.offset >= writer.capacity) { return false; }
+    store(writer.output + writer.offset, value);
+    writer.offset += 1;
+    return true;
+}
+
+fn decimal(CommandWriter&mut writer, i64 value) -> bool {
+    if (value < 0) { return false; }
+    u8 digits[20];
+    i64 count = 0;
+    if (value == 0) {
+        digits[0] = 48;
+        count = 1;
+    } else {
+        i64 remaining = value;
+        while (remaining > 0) {
+            digits[count] = (48 + (remaining % 10))as u8;
+            remaining = remaining / 10;
+            count += 1;
+        }
+    }
+    i64 i = count - 1;
+    while (i >= 0) {
+        if (!byte(writer, digits[i]as i64)) { return false; }
+        i -= 1;
+    }
+    return true;
+}
+
+fn crlf(CommandWriter&mut writer) -> bool { return byte(writer, 13) && byte(writer, 10); }
+
+public fn begin(usize output, i64 capacity, i64 argument_count) -> CommandWriter {
+    CommandWriter writer = CommandWriter {
+        output: output,
+        capacity: capacity,
+        offset: 0,
+        expected_arguments: argument_count,
+        arguments: 0,
+        valid: output != 0 && capacity >= 0 && argument_count >= 0,
+    };
+    if (!writer.valid || !byte(&mut writer, 42) || !decimal(&mut writer, argument_count) || !crlf(&mut writer)) {
+        writer.valid = false;
+    }
+    return writer;
+}
+
+public fn argument(CommandWriter&mut writer, usize data, i64 length) -> RespError {
+    if (!writer.valid || length < 0 || (length > 0 && data == 0)) { return RespError::InvalidInput; }
+    if (writer.arguments >= writer.expected_arguments) { return RespError::ArgumentCountMismatch; }
+    i64 mark = writer.offset;
+    if (!byte(writer, 36) || !decimal(writer, length) || !crlf(writer)) {
+        writer.offset = mark;
+        return RespError::OutputFull;
+    }
+    i64 i = 0;
+    while (i < length) {
+        if (!byte(writer, load(data + i))) {
+            writer.offset = mark;
+            return RespError::OutputFull;
+        }
+        i += 1;
+    }
+    if (!crlf(writer)) {
+        writer.offset = mark;
+        return RespError::OutputFull;
+    }
+    writer.arguments += 1;
+    return RespError::None;
+}
+
+public fn finish(CommandWriter& writer, i64&mut written) -> RespError {
+    *written = 0;
+    if (!writer.valid) { return RespError::InvalidInput; }
+    if (writer.arguments != writer.expected_arguments) { return RespError::ArgumentCountMismatch; }
+    *written = writer.offset;
+    return RespError::None;
+}

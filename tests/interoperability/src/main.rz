@@ -1,0 +1,253 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import base58::bitcoin;
+import bech32::codec;
+import crypto::secure;
+import merkle::sha256;
+import rlp::error;
+import rlp::reader;
+import rlp::value;
+import rlp::writer;
+import ssz::codec;
+import ssz::error;
+import ssz::merkle;
+
+fn test_base58() -> i64 {
+    u8 input[6] = [0, 0, 104, 101, 108, 108];
+    u8 encoded[16];
+    u8 decoded[16];
+    i64 encoded_length = 0;
+    i64 decoded_length = 0;
+
+    if (
+        base58::bitcoin::encode(&input[0]as usize, 6, &mut encoded[0]as usize, 16, &mut encoded_length) !=
+        Base58Error::None
+    ) {
+        return 1;
+    }
+    if (
+        base58::bitcoin::decode(
+            &encoded[0]as usize,
+            encoded_length,
+            &mut decoded[0]as usize,
+            16,
+            &mut decoded_length
+        ) != Base58Error::None ||
+        decoded_length != 6
+    ) {
+        return 2;
+    }
+
+    i64 i = 0;
+
+    while (i < 6) {
+        if (input[i] != decoded[i]) {
+            return 3;
+        }
+        i += 1;
+    }
+    return 0;
+}
+
+fn equal_bytes(usize left, usize right, i64 length) -> bool {
+    i64 i = 0;
+    while (i < length) {
+        unsafe {
+            if (*((left + i)as u8*const) != *((right + i)as u8*const)) { return false; }
+        }
+        i += 1;
+    }
+    return true;
+}
+
+fn test_bech32() -> i64 {
+    u8 hrp[2] = [98, 99];
+    u8 data[3] = [1, 2, 3];
+    u8 text[32];
+    u8 decoded_hrp[8];
+    u8 decoded_data[8];
+    i64 text_length = 0;
+    i64 hrp_length = 0;
+    i64 data_length = 0;
+    Bech32Variant variant = Bech32Variant::Bech32;
+
+    if (
+        bech32::codec::encode(
+            &hrp[0]as usize,
+            2,
+            &data[0]as usize,
+            3,
+            Bech32Variant::Bech32m,
+            &mut text[0]as usize,
+            32,
+            &mut text_length
+        ) != Bech32Error::None
+    ) {
+        return 1;
+    }
+    if (
+        bech32::codec::decode(
+            &text[0]as usize,
+            text_length,
+            &mut decoded_hrp[0]as usize,
+            8,
+            &mut hrp_length,
+            &mut decoded_data[0]as usize,
+            8,
+            &mut data_length,
+            &mut variant
+        ) != Bech32Error::None
+    ) {
+        return 2;
+    }
+    if (variant != Bech32Variant::Bech32m || hrp_length != 2 || data_length != 3) {
+        return 3;
+    }
+    return 0;
+}
+
+fn test_merkle() -> i64 {
+    if (merkle::version_minor() != 2 || merkle::version_patch() != 0) { return 8; }
+    u8 storage[224];
+    storage[220] = 97;
+    storage[221] = 98;
+
+    if (merkle::sha256::hash_leaf(&storage[220]as usize, 1, &mut storage[0]as usize) != MerkleError::None) {
+        return 1;
+    }
+    if (merkle::sha256::hash_leaf(&storage[221]as usize, 1, &mut storage[32]as usize) != MerkleError::None) {
+        return 2;
+    }
+    if (
+        merkle::sha256::root_from_hashes(
+            &storage[0]as usize,
+            2,
+            &mut storage[64]as usize,
+            64,
+            &mut storage[128]as usize
+        ) != MerkleError::None
+    ) {
+        return 3;
+    }
+    if (merkle::sha256::hash_parent(&storage[0]as usize, &storage[32]as usize, &mut storage[160]as usize) != MerkleError::None) {
+        return 4;
+    }
+    if (!equal_bytes(&storage[128]as usize, &storage[160]as usize, 32)) { return 5; }
+    if (!merkle::sha256::verify(
+        &storage[220]as usize,
+        1,
+        0,
+        &storage[32]as usize,
+        1,
+        &storage[160]as usize,
+        &mut storage[64]as usize,
+        64
+    )) {
+        return 6;
+    }
+    return 0;
+}
+
+fn test_secure_zero() -> i64 {
+    u8 secret[8] = [1, 2, 3, 4, 5, 6, 7, 8];
+
+    if (!crypto::secure::zeroize(&mut secret[0]as usize, 8)) {
+        return 1;
+    }
+
+    i64 i = 0;
+
+    while (i < 8) {
+        if (secret[i] != 0) {
+            return 2;
+        }
+        i += 1;
+    }
+    return 0;
+}
+
+fn test_rlp() -> i64 {
+    u8 cat[3] = [99, 97, 116];
+    u8 dog[3] = [100, 111, 103];
+    u8 output[32];
+    RlpWriter writer = rlp::writer::create(&mut output[0]as usize, 32);
+
+    if (rlp::writer::list_header(&mut writer, 8) != RlpError::None) { return 1; }
+    if (rlp::writer::bytes(&mut writer, &cat[0]as usize, 3) != RlpError::None) { return 2; }
+    if (rlp::writer::bytes(&mut writer, &dog[0]as usize, 3) != RlpError::None) { return 3; }
+
+    RlpReader reader = rlp::reader::create(&output[0]as usize, rlp::writer::written(&writer));
+    RlpItem list;
+
+    if (rlp::reader::next(&mut reader, &mut list) != RlpError::None || !list.is_list) { return 4; }
+
+    RlpReader children = rlp::reader::enter(&list);
+    RlpItem item;
+
+    if (rlp::reader::next(&mut children, &mut item) != RlpError::None || item.payload.length != 3) {
+        return 5;
+    }
+    if (rlp::reader::next(&mut children, &mut item) != RlpError::None || item.payload.length != 3) {
+        return 6;
+    }
+    if (rlp::reader::next(&mut children, &mut item) != RlpError::End) {
+        return 7;
+    }
+    return 0;
+}
+
+fn test_ssz() -> i64 {
+    u8 encoded[16];
+    SszWriter writer = ssz::codec::writer(&mut encoded[0]as usize, 16);
+
+    if (ssz::codec::write_bool(&mut writer, true) != SszError::None) { return 1; }
+    if (ssz::codec::write_u32(&mut writer, 0x78563412) != SszError::None) { return 2; }
+
+    SszReader reader = ssz::codec::reader(&encoded[0]as usize, ssz::codec::written(&writer));
+    bool flag = false;
+    u32 number = 0;
+
+    if (ssz::codec::read_bool(&mut reader, &mut flag) != SszError::None || !flag) { return 3; }
+    if (ssz::codec::read_u32(&mut reader, &mut number) != SszError::None || number != 0x78563412) {
+        return 4;
+    }
+
+    u8 chunks[64];
+    u8 workspace[64];
+    u8 root[32];
+    i64 i = 0;
+
+    while (i < 64) {
+        chunks[i] = i as u8;
+        i += 1;
+    }
+    if (ssz::merkle::merkleize(
+            &chunks[0]as usize,
+            2,
+            2,
+            &mut workspace[0]as usize,
+            64,
+            &mut root[0]as usize
+    ) != SszError::None) {
+        return 5;
+    }
+    return 0;
+}
+
+fn main() -> i64 {
+    i64 result = test_base58();
+
+    if (result != 0) { return 10 + result; }
+    result = test_bech32();
+    if (result != 0) { return 20 + result; }
+    result = test_merkle();
+    if (result != 0) { return 30 + result; }
+    result = test_secure_zero();
+    if (result != 0) { return 35 + result; }
+    result = test_rlp();
+    if (result != 0) { return 40 + result; }
+    result = test_ssz();
+    if (result != 0) { return 50 + result; }
+    return 0;
+}

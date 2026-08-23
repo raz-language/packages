@@ -1,0 +1,10 @@
+import http3::error;
+import http3::frame;
+
+fn main() -> i64 {
+    u8 payload[3] = [114, 97, 122];
+    u8 output[16];
+    i64 written = 0;
+    if (http3::frame::write(DATA, &payload[0]as usize, 3, &mut output[0]as usize, 16, &mut written) != Http3Error::None) { return 1; }
+    return 0;
+}

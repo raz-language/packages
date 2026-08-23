@@ -1,0 +1,17 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace graphql::error;
+
+public enum GraphqlError {
+    None,
+    InvalidInput,
+    InvalidDocument,
+    InvalidToken,
+    UnexpectedEnd,
+    DepthExceeded,
+    TokenLimitExceeded,
+    JsonFailure,
+    InvalidResponse,
+    OutputFull,
+}

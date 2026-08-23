@@ -1,0 +1,228 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace redis::resp;
+
+import redis::error;
+
+public enum ValueKind {
+    SimpleString,
+    SimpleError,
+    Integer,
+    BulkString,
+    Array,
+    Null,
+    Boolean,
+    Double,
+    BigNumber,
+    BlobError,
+    VerbatimString,
+    Map,
+    Set,
+    Push,
+    Attribute,
+}
+
+public struct ValueView {
+    ValueKind kind;
+    usize data;
+    i64 length;
+    i64 element_count;
+    i64 integer;
+    i64 total_length;
+}
+
+public struct AggregateReader {
+    usize input;
+    i64 length;
+    i64 offset;
+    i64 remaining_items;
+}
+
+fn load(usize address) -> i64 { unsafe { return (*((address)as u8*const))as i64; } }
+
+fn line_end(usize input, i64 length, i64 start) -> i64 {
+    i64 i = start;
+    while (i + 1 < length) {
+        if (load(input + i) == 13 && load(input + i + 1) == 10) { return i; }
+        i += 1;
+    }
+    return -1;
+}
+
+fn decimal(usize input, i64 length, i64&mut output) -> bool {
+    if (input == 0 || length <= 0) { return false; }
+    bool negative = load(input) == 45;
+    i64 i = 0;
+    if (negative) {
+        if (length == 1) { return false; }
+        i = 1;
+    }
+    u64 limit = 9223372036854775807;
+    if (negative) { limit = 9223372036854775808; }
+    u64 value = 0;
+    while (i < length) {
+        i64 byte = load(input + i);
+        if (byte < 48 || byte > 57) { return false; }
+        u64 digit = (byte - 48)as u64;
+        if (value > (limit - digit) / 10) { return false; }
+        value = value * 10 + digit;
+        i += 1;
+    }
+    if (negative) {
+        if (value == 9223372036854775808) { *output = -9223372036854775807 - 1; }
+        else { *output = -(value as i64); }
+    } else { *output = value as i64; }
+    return true;
+}
+
+fn line_value(usize input, i64 length, ValueKind kind, ValueView&mut output) -> RespError {
+    i64 end = line_end(input, length, 1);
+    if (end < 0) { return RespError::UnexpectedEnd; }
+    output.kind = kind;
+    output.data = input + 1;
+    output.length = end - 1;
+    output.element_count = 0;
+    output.integer = 0;
+    output.total_length = end + 2;
+    return RespError::None;
+}
+
+fn parse_internal(usize input, i64 length, i64 depth, ValueView&mut output) -> RespError {
+    if (depth > 64) { return RespError::NestingLimit; }
+    if (input == 0 || length <= 0) { return RespError::UnexpectedEnd; }
+    i64 marker = load(input);
+    if (marker == 43) { return line_value(input, length, ValueKind::SimpleString, output); }
+    if (marker == 45) { return line_value(input, length, ValueKind::SimpleError, output); }
+    if (marker == 44) { return line_value(input, length, ValueKind::Double, output); }
+    if (marker == 40) { return line_value(input, length, ValueKind::BigNumber, output); }
+    if (marker == 95) {
+        if (length < 3) { return RespError::UnexpectedEnd; }
+        if (load(input + 1) != 13 || load(input + 2) != 10) { return RespError::InvalidTerminator; }
+        output.kind = ValueKind::Null;
+        output.data = 0;
+        output.length = 0;
+        output.element_count = 0;
+        output.integer = 0;
+        output.total_length = 3;
+        return RespError::None;
+    }
+    if (marker == 35) {
+        if (length < 4) { return RespError::UnexpectedEnd; }
+        i64 value = load(input + 1);
+        if ((value != 116 && value != 102) || load(input + 2) != 13 || load(input + 3) != 10) {
+            return RespError::InvalidTerminator;
+        }
+        output.kind = ValueKind::Boolean;
+        output.data = input + 1;
+        output.length = 1;
+        output.element_count = 0;
+        output.integer = 0;
+        if (value == 116) { output.integer = 1; }
+        output.total_length = 4;
+        return RespError::None;
+    }
+
+    i64 end = line_end(input, length, 1);
+    if (end < 0) { return RespError::UnexpectedEnd; }
+    i64 count = 0;
+    if (!decimal(input + 1, end - 1, &mut count)) { return RespError::InvalidNumber; }
+    i64 payload = end + 2;
+
+    if (marker == 58) {
+        output.kind = ValueKind::Integer;
+        output.data = input + 1;
+        output.length = end - 1;
+        output.element_count = 0;
+        output.integer = count;
+        output.total_length = payload;
+        return RespError::None;
+    }
+
+    if (marker == 36 || marker == 33 || marker == 61) {
+        if (count == -1 && marker == 36) {
+            output.kind = ValueKind::Null;
+            output.data = 0;
+            output.length = 0;
+            output.element_count = 0;
+            output.integer = 0;
+            output.total_length = payload;
+            return RespError::None;
+        }
+        if (count < 0 || count > length - payload - 2) { return RespError::UnexpectedEnd; }
+        if (load(input + payload + count) != 13 || load(input + payload + count + 1) != 10) {
+            return RespError::InvalidTerminator;
+        }
+        if (marker == 36) { output.kind = ValueKind::BulkString; }
+        else if (marker == 33) { output.kind = ValueKind::BlobError; }
+        else {
+            if (count < 4 || load(input + payload + 3) != 58) { return RespError::InvalidType; }
+            output.kind = ValueKind::VerbatimString;
+        }
+        output.data = input + payload;
+        output.length = count;
+        output.element_count = 0;
+        output.integer = 0;
+        output.total_length = payload + count + 2;
+        return RespError::None;
+    }
+
+    bool aggregate = marker == 42 || marker == 37 || marker == 126 || marker == 62 || marker == 124;
+    if (!aggregate) { return RespError::InvalidType; }
+    if (count == -1 && marker == 42) {
+        output.kind = ValueKind::Null;
+        output.data = 0;
+        output.length = 0;
+        output.element_count = 0;
+        output.integer = 0;
+        output.total_length = payload;
+        return RespError::None;
+    }
+    if (count < 0) { return RespError::InvalidNumber; }
+    i64 items = count;
+    if (marker == 37 || marker == 124) {
+        if (count > 4611686018427387903) { return RespError::InvalidNumber; }
+        items = count * 2;
+    }
+    i64 cursor = payload;
+    i64 item = 0;
+    while (item < items) {
+        ValueView child;
+        RespError error = parse_internal(input + cursor, length - cursor, depth + 1, &mut child);
+        if (error != RespError::None) { return error; }
+        cursor += child.total_length;
+        item += 1;
+    }
+    if (marker == 42) { output.kind = ValueKind::Array; }
+    else if (marker == 37) { output.kind = ValueKind::Map; }
+    else if (marker == 126) { output.kind = ValueKind::Set; }
+    else if (marker == 62) { output.kind = ValueKind::Push; }
+    else { output.kind = ValueKind::Attribute; }
+    output.data = input + payload;
+    output.length = cursor - payload;
+    output.element_count = count;
+    output.integer = 0;
+    output.total_length = cursor;
+    return RespError::None;
+}
+
+public fn parse(usize input, i64 length, ValueView&mut output) -> RespError {
+    if (input == 0 || length < 0) { return RespError::InvalidInput; }
+    return parse_internal(input, length, 0, output);
+}
+
+public fn items(ValueView& value) -> AggregateReader {
+    i64 count = value.element_count;
+    if (value.kind == ValueKind::Map || value.kind == ValueKind::Attribute) { count = count * 2; }
+    return AggregateReader { input: value.data, length: value.length, offset: 0, remaining_items: count };
+}
+
+public fn next_item(AggregateReader&mut reader, ValueView&mut output) -> RespError {
+    if (reader.remaining_items == 0) { return RespError::End; }
+    if (reader.input == 0 || reader.offset < 0 || reader.offset >= reader.length) { return RespError::UnexpectedEnd; }
+    RespError error = parse_internal(reader.input + reader.offset, reader.length - reader.offset, 0, output);
+    if (error != RespError::None) { return error; }
+    reader.offset += output.total_length;
+    reader.remaining_items -= 1;
+    return RespError::None;
+}

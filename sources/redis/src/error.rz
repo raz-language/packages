@@ -1,0 +1,17 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace redis::error;
+
+public enum RespError {
+    None,
+    End,
+    InvalidInput,
+    InvalidType,
+    InvalidNumber,
+    InvalidTerminator,
+    NestingLimit,
+    UnexpectedEnd,
+    OutputFull,
+    ArgumentCountMismatch,
+}

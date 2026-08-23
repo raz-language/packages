@@ -1,0 +1,14 @@
+{
+  "archive": "packages/compression/0.1.0.dpk",
+  "checksum": "c85988ae7069266a",
+  "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/compression/0.1.0.dpk",
+  "metadata": {
+    "description": "Stable package-level LZ4 block compression for Raz with caller-owned buffers."
+  },
+  "name": "compression",
+  "owners": [
+    "raz-language"
+  ],
+  "version": "0.1.0",
+  "yanked": false
+}

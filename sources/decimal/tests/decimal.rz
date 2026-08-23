@@ -1,0 +1,10 @@
+import decimal;
+
+fn test_decimal_add() -> i64 {
+    Decimal a; Decimal b; Decimal c;
+    if (decimal::create(125, 2, &mut a) != DecimalError::None) { return 1; }
+    if (decimal::create(75, 2, &mut b) != DecimalError::None) { return 2; }
+    if (decimal::add(a, b, &mut c) != DecimalError::None) { return 3; }
+    if (c.coefficient != 2 || c.scale != 0) { return 4; }
+    return 0;
+}

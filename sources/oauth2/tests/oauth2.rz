@@ -1,0 +1,13 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import oauth2::error;
+import oauth2::pkce;
+
+fn main() -> i64 {
+    u8 verifier[43] = [100, 66, 106, 102, 116, 74, 101, 90, 52, 67, 86, 80, 45, 109, 66, 57, 50, 75, 50, 55, 117, 104, 98, 85, 74, 85, 49, 112, 49, 114, 95, 119, 87, 49, 103, 70, 87, 70, 79, 69, 106, 88, 107];
+    u8 challenge[43];
+    i64 written = 0;
+    if (oauth2::pkce::challenge_s256(&verifier[0]as usize, 43, &mut challenge[0]as usize, 43, &mut written) != OAuth2Error::None) { return 1; }
+    return 0;
+}

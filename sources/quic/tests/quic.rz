@@ -1,0 +1,12 @@
+import quic::error;
+import quic::varint;
+
+fn main() -> i64 {
+    u8 data[8];
+    i64 written = 0;
+    if (quic::varint::write(15293, &mut data[0]as usize, 8, &mut written) != QuicError::None || written != 2) { return 1; }
+    u64 value = 0;
+    i64 consumed = 0;
+    if (quic::varint::read(&data[0]as usize, written, &mut value, &mut consumed) != QuicError::None || value != 15293) { return 2; }
+    return 0;
+}

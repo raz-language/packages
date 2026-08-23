@@ -1,0 +1,111 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace tracing::traceparent;
+
+import tracing::span;
+
+public enum TraceparentError {
+    None,
+    InvalidInput,
+    InvalidVersion,
+    InvalidId,
+    InvalidFlags,
+    OutputFull,
+}
+
+fn load(usize address) -> i64 {
+    unsafe { return (*((address)as u8*const))as i64; }
+}
+
+fn store(usize address, i64 value) {
+    unsafe { *((address)as u8*mut) = value as u8; }
+}
+
+fn hex_digit(i64 value) -> i64 {
+    if (value < 10) { return 48 + value; }
+    return 87 + value;
+}
+
+fn hex_value(i64 byte) -> i64 {
+    if (byte >= 48 && byte <= 57) { return byte - 48; }
+    if (byte >= 97 && byte <= 102) { return byte - 87; }
+    return -1;
+}
+
+fn write_u64_hex(usize output, u64 value) {
+    i64 i = 0;
+
+    while (i < 16) {
+        i64 shift = (15 - i) * 4;
+
+        store(output + i, hex_digit(((value >> shift) & 15)as i64));
+        i += 1;
+    }
+}
+
+fn read_u64_hex(usize input, u64&mut output) -> bool {
+    u64 value = 0;
+    i64 i = 0;
+
+    while (i < 16) {
+        i64 digit = hex_value(load(input + i));
+
+        if (digit < 0) { return false; }
+        value = (value << 4) | (digit as u64);
+        i += 1;
+    }
+    *output = value;
+    return true;
+}
+
+/// Writes canonical W3C version-00 traceparent text (55 bytes).
+public fn encode(SpanContext& context, usize output, i64 capacity, i64&mut written) -> TraceparentError {
+    *written = 0;
+    if (!tracing::span::valid_context(context) || context.flags < 0 || context.flags > 255) {
+        return TraceparentError::InvalidInput;
+    }
+    if (capacity < 55 || output == 0) { return TraceparentError::OutputFull; }
+
+    store(output, 48);
+    store(output + 1, 48);
+    store(output + 2, 45);
+    write_u64_hex(output + 3, context.trace_id.high);
+    write_u64_hex(output + 19, context.trace_id.low);
+    store(output + 35, 45);
+    write_u64_hex(output + 36, context.span_id);
+    store(output + 52, 45);
+    store(output + 53, hex_digit((context.flags >> 4) & 15));
+    store(output + 54, hex_digit(context.flags & 15));
+    *written = 55;
+    return TraceparentError::None;
+}
+
+public fn decode(usize input, i64 length, SpanContext&mut output) -> TraceparentError {
+    if (length != 55 || input == 0 || load(input + 2) != 45 || load(input + 35) != 45 || load(input + 52) != 45) {
+        return TraceparentError::InvalidInput;
+    }
+    if (load(input) != 48 || load(input + 1) != 48) { return TraceparentError::InvalidVersion; }
+
+    u64 high = 0;
+    u64 low = 0;
+    u64 span_id = 0;
+
+    if (!read_u64_hex(input + 3, &mut high) ||
+        !read_u64_hex(input + 19, &mut low) ||
+        !read_u64_hex(input + 36, &mut span_id)) {
+        return TraceparentError::InvalidId;
+    }
+    if ((high == 0 && low == 0) || span_id == 0) { return TraceparentError::InvalidId; }
+
+    i64 high_flag = hex_value(load(input + 53));
+    i64 low_flag = hex_value(load(input + 54));
+
+    if (high_flag < 0 || low_flag < 0) { return TraceparentError::InvalidFlags; }
+    *output = SpanContext {
+        trace_id: TraceId { high: high, low: low },
+        span_id: span_id,
+        flags: (high_flag << 4) | low_flag,
+    };
+    return TraceparentError::None;
+}

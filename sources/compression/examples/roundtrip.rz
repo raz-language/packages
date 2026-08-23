@@ -1,0 +1,15 @@
+import compression::lz4;
+
+fn main() -> i64 {
+    u8 input[8] = [82,97,122,82,97,122,82,97];
+    u8 encoded[64];
+    u8 decoded[8];
+    Encoder encoder = compression::lz4::create_encoder();
+    if (!compression::lz4::encoder_valid(&encoder)) { return 1; }
+    i64 size = compression::lz4::compress(&mut encoder, &mut input[0]as usize, 8, &mut encoded[0]as usize, 64);
+    if (size <= 0) { compression::lz4::destroy(&mut encoder); return 2; }
+    i64 restored = compression::lz4::decompress(&mut encoded[0]as usize, size, &mut decoded[0]as usize, 8);
+    compression::lz4::destroy(&mut encoder);
+    if (restored == 8) { return 0; }
+    return 3;
+}

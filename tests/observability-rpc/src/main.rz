@@ -1,0 +1,154 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import metrics::counter;
+import metrics::gauge;
+import metrics::histogram;
+import metrics::prometheus;
+import rpc::error;
+import rpc::frame;
+import rpc::pending;
+import rpc::retry;
+import tracing::span;
+import tracing::traceparent;
+
+fn test_metrics() -> i64 {
+    Counter counter = metrics::counter::create();
+    Gauge gauge = metrics::gauge::create(-2);
+
+    if (!metrics::counter::add(&mut counter, 7) || metrics::counter::load(&counter) != 7) { return 1; }
+    if (!metrics::gauge::add(&mut gauge, 5) || metrics::gauge::load(&gauge) != 3) { return 2; }
+
+    i64 boundaries[3] = [10, 50, 100];
+    i64 counts[4];
+    Histogram histogram = metrics::histogram::create(
+        &boundaries[0]as usize,
+        &mut counts[0]as usize,
+        3
+    );
+
+    if (!metrics::histogram::is_valid(&histogram)) { return 3; }
+    if (!metrics::histogram::observe(&mut histogram, 5)) { return 4; }
+    if (!metrics::histogram::observe(&mut histogram, 25)) { return 5; }
+    if (!metrics::histogram::observe(&mut histogram, 500)) { return 6; }
+    if (metrics::histogram::count(&histogram) != 3 || metrics::histogram::sum(&histogram) != 530) {
+        return 7;
+    }
+    if (metrics::histogram::cumulative(&histogram, 1) != 2 || metrics::histogram::overflow(&histogram) != 1) {
+        return 8;
+    }
+
+    u8 name[8] = [114, 101, 113, 117, 101, 115, 116, 115];
+    u8 output[32];
+    PrometheusWriter writer = metrics::prometheus::create(&mut output[0]as usize, 32);
+
+    if (metrics::prometheus::counter(&mut writer, &name[0]as usize, 8, 7) != PrometheusError::None) {
+        return 9;
+    }
+    if (metrics::prometheus::written(&writer) != 11 || output[8] != 32 || output[9] != 55 || output[10] != 10) {
+        return 10;
+    }
+    return 0;
+}
+
+fn test_tracing() -> i64 {
+    u8 root_name[4] = [114, 111, 111, 116];
+    u8 child_name[5] = [99, 104, 105, 108, 100];
+    Tracer tracer = tracing::span::create(42);
+    Span root = tracing::span::start_root(&mut tracer, &root_name[0]as usize, 4, true);
+    Span child = tracing::span::start_child(&mut tracer, &root.context, &child_name[0]as usize, 5);
+
+    if (child.parent_span_id != root.context.span_id || child.context.trace_id.low != root.context.trace_id.low) {
+        return 1;
+    }
+
+    u8 encoded[55];
+    i64 written = 0;
+
+    if (tracing::traceparent::encode(&child.context, &mut encoded[0]as usize, 55, &mut written) != TraceparentError::None) {
+        return 2;
+    }
+
+    SpanContext decoded;
+
+    if (tracing::traceparent::decode(&encoded[0]as usize, written, &mut decoded) != TraceparentError::None) {
+        return 3;
+    }
+    if (decoded.span_id != child.context.span_id || !tracing::span::is_sampled(&decoded)) { return 4; }
+    if (!tracing::span::finish(&mut child, SpanStatus::Ok) || tracing::span::duration_nanos(&child) < 0) {
+        return 5;
+    }
+    return 0;
+}
+
+fn test_rpc() -> i64 {
+    u8 payload[3] = [114, 97, 122];
+    u8 encoded[64];
+    FrameHeader header = FrameHeader {
+        kind: RpcKind::Request,
+        flags: 3,
+        method: 7,
+        request_id: 42,
+        status: 0,
+        payload_length: 0,
+        payload_crc32: 0,
+    };
+    i64 written = 0;
+
+    if (rpc::frame::encode(&header, &payload[0]as usize, 3, &mut encoded[0]as usize, 64, &mut written) != RpcError::None) {
+        return 1;
+    }
+
+    FrameDecoder decoder = rpc::frame::decoder(&encoded[0]as usize, written);
+    RpcFrame frame;
+
+    if (rpc::frame::next(&mut decoder, &mut frame) != RpcError::None ||
+        frame.header.request_id != 42 || frame.payload.length != 3) {
+        return 2;
+    }
+    if (rpc::frame::next(&mut decoder, &mut frame) != RpcError::End) { return 3; }
+
+    u64 ids[4];
+    i64 deadlines[4];
+    u8 states[4];
+    PendingTable pending = rpc::pending::create(
+        &mut ids[0]as usize,
+        &mut deadlines[0]as usize,
+        &mut states[0]as usize,
+        4
+    );
+    if (!rpc::pending::register(&mut pending, 42, 100) || !rpc::pending::register(&mut pending, 43, 200)) {
+        return 4;
+    }
+
+    u64 expired_ids[2];
+    i64 expired_written = 0;
+    i64 expired = rpc::pending::expire(
+        &mut pending,
+        150,
+        &mut expired_ids[0]as usize,
+        2,
+        &mut expired_written
+    );
+
+    if (expired != 1 || expired_written != 1 || expired_ids[0] != 42 || rpc::pending::length(&pending) != 1) {
+        return 5;
+    }
+
+    RetryPolicy policy = rpc::retry::create(5, 10, 100);
+
+    if (rpc::retry::delay_millis(&policy, 1) != 10 || rpc::retry::delay_millis(&policy, 5) != 100) {
+        return 6;
+    }
+    return 0;
+}
+
+fn main() -> i64 {
+    i64 result = test_metrics();
+    if (result != 0) { return 10 + result; }
+    result = test_tracing();
+    if (result != 0) { return 30 + result; }
+    result = test_rpc();
+    if (result != 0) { return 50 + result; }
+    return 0;
+}

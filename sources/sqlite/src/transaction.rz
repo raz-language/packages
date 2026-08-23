@@ -19,7 +19,7 @@ public struct TransactionError {
 }
 
 fn execute_literal(Connection& db, usize sql, i64 length) -> Result<bool, TransactionError> {
-    auto prepared = prepare(db, sql, length);
+    Result<Statement, DbError> prepared = prepare(db, sql, length);
 
     if (prepared.is_error()) {
         return Result<bool, TransactionError>::Error(TransactionError {
@@ -30,7 +30,7 @@ fn execute_literal(Connection& db, usize sql, i64 length) -> Result<bool, Transa
     }
 
     Statement stmt = prepared.unwrap();
-    auto stepped = step(&stmt);
+    Result<Step, StatementError> stepped = step(&stmt);
 
     finalize(&mut stmt);
     if (stepped.is_error()) {

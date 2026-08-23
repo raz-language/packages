@@ -1,0 +1,22 @@
+# Copyright 2026 Mario Vinciguerra
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "decimal"
+version = "0.1.0"
+kind = "static-library"
+entry = "src/lib.rz"
+description = "Checked fixed-scale decimal arithmetic for finance and deterministic applications."
+
+[dependencies]
+core = "../../../raz/library/core"
+
+[profile.debug]
+optimization = 0
+debug = true
+incremental = true
+
+[profile.release]
+optimization = 3
+debug = false
+incremental = true

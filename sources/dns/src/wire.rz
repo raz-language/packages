@@ -1,0 +1,101 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace dns::wire;
+
+import dns::error;
+
+public struct DnsWriter {
+    usize output;
+    i64 capacity;
+    i64 offset;
+}
+
+public struct DnsReader {
+    usize input;
+    i64 length;
+    i64 offset;
+}
+
+fn load(usize address) -> i64 { unsafe { return (*((address)as u8*const))as i64; } }
+fn store(usize address, i64 value) { unsafe { *((address)as u8*mut) = value as u8; } }
+
+public fn writer(usize output, i64 capacity) -> DnsWriter {
+    return DnsWriter { output: output, capacity: capacity, offset: 0 };
+}
+
+public fn reader(usize input, i64 length) -> DnsReader {
+    return DnsReader { input: input, length: length, offset: 0 };
+}
+
+public fn written(DnsWriter& writer) -> i64 { return writer.offset; }
+public fn remaining(DnsReader& reader) -> i64 { return reader.length - reader.offset; }
+
+public fn write_u8(DnsWriter&mut writer, i64 value) -> DnsError {
+    if (value < 0 || value > 255) { return DnsError::InvalidInput; }
+    if (writer.output == 0 || writer.offset < 0 || writer.offset >= writer.capacity) { return DnsError::OutputFull; }
+    store(writer.output + writer.offset, value);
+    writer.offset += 1;
+    return DnsError::None;
+}
+
+public fn write_u16(DnsWriter&mut writer, i64 value) -> DnsError {
+    i64 mark = writer.offset;
+    if (value < 0 || value > 65535) { return DnsError::InvalidInput; }
+    if (write_u8(writer, value >> 8) != DnsError::None || write_u8(writer, value & 255) != DnsError::None) {
+        writer.offset = mark;
+        return DnsError::OutputFull;
+    }
+    return DnsError::None;
+}
+
+public fn write_u32(DnsWriter&mut writer, u64 value) -> DnsError {
+    if (value > 4294967295) { return DnsError::InvalidInput; }
+    i64 mark = writer.offset;
+    if (write_u16(writer, ((value >> 16) & 65535)as i64) != DnsError::None ||
+        write_u16(writer, (value & 65535)as i64) != DnsError::None) {
+        writer.offset = mark;
+        return DnsError::OutputFull;
+    }
+    return DnsError::None;
+}
+
+public fn write_bytes(DnsWriter&mut writer, usize data, i64 length) -> DnsError {
+    if (length < 0 || (length > 0 && data == 0)) { return DnsError::InvalidInput; }
+    if (writer.offset < 0 || length > writer.capacity - writer.offset || writer.output == 0) { return DnsError::OutputFull; }
+    i64 i = 0;
+    while (i < length) { store(writer.output + writer.offset + i, load(data + i)); i += 1; }
+    writer.offset += length;
+    return DnsError::None;
+}
+
+public fn read_u8(DnsReader&mut reader, i64&mut output) -> DnsError {
+    if (reader.input == 0 || reader.offset < 0 || reader.offset >= reader.length) { return DnsError::UnexpectedEnd; }
+    *output = load(reader.input + reader.offset);
+    reader.offset += 1;
+    return DnsError::None;
+}
+
+public fn read_u16(DnsReader&mut reader, i64&mut output) -> DnsError {
+    i64 high = 0;
+    i64 low = 0;
+    i64 mark = reader.offset;
+    if (read_u8(reader, &mut high) != DnsError::None || read_u8(reader, &mut low) != DnsError::None) {
+        reader.offset = mark;
+        return DnsError::UnexpectedEnd;
+    }
+    *output = (high << 8) | low;
+    return DnsError::None;
+}
+
+public fn read_u32(DnsReader&mut reader, u64&mut output) -> DnsError {
+    i64 high = 0;
+    i64 low = 0;
+    i64 mark = reader.offset;
+    if (read_u16(reader, &mut high) != DnsError::None || read_u16(reader, &mut low) != DnsError::None) {
+        reader.offset = mark;
+        return DnsError::UnexpectedEnd;
+    }
+    *output = ((high as u64) << 16) | (low as u64);
+    return DnsError::None;
+}

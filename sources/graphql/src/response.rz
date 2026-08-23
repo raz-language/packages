@@ -1,0 +1,104 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace graphql::response;
+
+import alloc::string;
+import graphql::error;
+import std::encoding::json;
+import std::encoding::json::document;
+
+public struct GraphqlResponse {
+    JsonDocument document;
+    i64 data_node;
+    i64 errors_node;
+    i64 extensions_node;
+}
+
+public fn empty() -> GraphqlResponse {
+    return GraphqlResponse {
+        document: std::encoding::json::document::empty(),
+        data_node: -1,
+        errors_node: -1,
+        extensions_node: -1,
+    };
+}
+
+fn kind(GraphqlResponse& response, i64 node, JsonValueKind&mut output) -> bool {
+    return node >= 0 && std::encoding::json::document::kind_at(&response.document, node, output);
+}
+
+/// Parses and validates a borrowed GraphQL response envelope.
+public fn parse(
+    usize input,
+    i64 length,
+    i64 max_depth,
+    GraphqlResponse&mut response,
+) -> GraphqlError {
+    if (std::encoding::json::document::parse_borrowed(input, length, max_depth, &mut response.document) != JsonError::None) {
+        return GraphqlError::JsonFailure;
+    }
+    i64 root = std::encoding::json::document::root_index(&response.document);
+    JsonValueKind root_kind;
+    if (!std::encoding::json::document::kind_at(&response.document, root, &mut root_kind) || root_kind != JsonValueKind::Object) {
+        return GraphqlError::InvalidResponse;
+    }
+
+    String scratch = alloc::string::with_capacity(16);
+    u8 data[4] = [100, 97, 116, 97];
+    u8 errors[6] = [101, 114, 114, 111, 114, 115];
+    u8 extensions[10] = [101, 120, 116, 101, 110, 115, 105, 111, 110, 115];
+
+    response.data_node = std::encoding::json::document::object_get(&response.document, root, &data[0]as usize, 4, &mut scratch);
+    response.errors_node = std::encoding::json::document::object_get(&response.document, root, &errors[0]as usize, 6, &mut scratch);
+    response.extensions_node = std::encoding::json::document::object_get(&response.document, root, &extensions[0]as usize, 10, &mut scratch);
+
+    if (response.data_node < 0 && response.errors_node < 0) { return GraphqlError::InvalidResponse; }
+    if (response.errors_node >= 0) {
+        JsonValueKind errors_kind;
+        if (!kind(response, response.errors_node, &mut errors_kind) || errors_kind != JsonValueKind::Array ||
+            std::encoding::json::document::child_count(&response.document, response.errors_node) <= 0) {
+            return GraphqlError::InvalidResponse;
+        }
+
+        u8 message[7] = [109, 101, 115, 115, 97, 103, 101];
+        i64 child = std::encoding::json::document::first_child(&response.document, response.errors_node);
+        while (child >= 0) {
+            JsonValueKind error_kind;
+            if (!std::encoding::json::document::kind_at(&response.document, child, &mut error_kind) || error_kind != JsonValueKind::Object) {
+                return GraphqlError::InvalidResponse;
+            }
+            i64 message_node = std::encoding::json::document::object_get(&response.document, child, &message[0]as usize, 7, &mut scratch);
+            JsonValueKind message_kind;
+            if (message_node < 0 || !std::encoding::json::document::kind_at(&response.document, message_node, &mut message_kind) ||
+                message_kind != JsonValueKind::String) {
+                return GraphqlError::InvalidResponse;
+            }
+            child = std::encoding::json::document::next_sibling(&response.document, child);
+        }
+    }
+    if (response.extensions_node >= 0) {
+        JsonValueKind extensions_kind;
+        if (!kind(response, response.extensions_node, &mut extensions_kind) || extensions_kind != JsonValueKind::Object) {
+            return GraphqlError::InvalidResponse;
+        }
+    }
+    return GraphqlError::None;
+}
+
+public fn has_data(GraphqlResponse& response) -> bool { return response.data_node >= 0; }
+
+public fn error_count(GraphqlResponse& response) -> i64 {
+    if (response.errors_node < 0) { return 0; }
+    return std::encoding::json::document::child_count(&response.document, response.errors_node);
+}
+
+public fn error_message(GraphqlResponse& response, i64 position, String&mut output) -> bool {
+    if (response.errors_node < 0 || position < 0) { return false; }
+    i64 error_node = std::encoding::json::document::array_get(&response.document, response.errors_node, position);
+    if (error_node < 0) { return false; }
+    String scratch = alloc::string::with_capacity(16);
+    u8 message[7] = [109, 101, 115, 115, 97, 103, 101];
+    i64 message_node = std::encoding::json::document::object_get(&response.document, error_node, &message[0]as usize, 7, &mut scratch);
+    return message_node >= 0 && std::encoding::json::document::decode_string(&response.document, message_node, output);
+}

@@ -29,6 +29,8 @@ The editable source for the official packages is kept in [`sources/`](sources/).
 
 This keeps the repository useful both as the canonical GitHub-backed registry and as the home of the official package implementations.
 
+The registry currently publishes data/serialization (`json`, `yaml`, `toml`, `csv`, `xml`, `cbor`, `msgpack`, `protobuf`, `serde`, `encoding`), security/identity (`crypto`, `jwt`, `uuid`), networking/web (`http-router`, `multipart`, `websocket`), databases (`sqlite`, `postgres`), and systems/developer packages (`archive`, `compression`, `regex`, `semver`, `datetime`, `testing`, `decimal`, `bigint`).
+
 ## Source verification
 
 Run the production compiler across every current official package with:
@@ -39,6 +41,41 @@ RAZ_COMPILER=/path/to/raz ./scripts/compile-all.sh --clean
 
 The command performs a clean parse, type, ownership, and MIR validation pass for
 each package and exits nonzero if any package fails.
+
+## Linux native backend qualification
+
+To qualify every official package as a real Linux executable through both native
+backends, run:
+
+```text
+python3 scripts/qualify-linux-backends.py --raz /path/to/raz
+```
+
+The harness creates an executable consumer for each package, builds it once with
+Forge and once with LLVM, verifies each output is ELF, executes it, and writes a
+JSON plus Markdown matrix. It accepts `--runtime /path/to/libraz_runtime.a`; when
+omitted, it discovers an installed or source-tree Raz runtime archive.
+
+## Windows native backend qualification
+
+After `raz\bootstrap.bat` completes, qualify every official package as a real
+Windows executable through Forge and LLVM with:
+
+```text
+packages\scripts\qualify-windows-backends.bat
+```
+
+From inside the `raz` repository, the equivalent command is:
+
+```text
+..\packages\scripts\qualify-windows-backends.bat
+```
+
+The harness creates one executable consumer per package for each backend,
+verifies that each output is a PE executable, runs it, and writes
+`windows-backend-qualification.json` plus a Markdown matrix. `--jobs`,
+`--timeout`, `--only`, `--raz`, and `--runtime` can be passed through to the
+Python harness when a non-default toolchain layout is required.
 
 ## Static registry API
 

@@ -1,0 +1,65 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace secp256k1::key;
+
+fn load(usize address) -> i64 { unsafe { return (*((address)as u8*const))as i64; } }
+
+fn nonzero(usize value, i64 length) -> bool {
+    i64 combined = 0;
+    i64 i = 0;
+    while (i < length) { combined = combined | load(value + i); i += 1; }
+    return combined != 0;
+}
+
+fn less_than(usize value, usize limit, i64 length) -> bool {
+    i64 i = 0;
+    while (i < length) {
+        i64 left = load(value + i);
+        i64 right = load(limit + i);
+        if (left < right) { return true; }
+        if (left > right) { return false; }
+        i += 1;
+    }
+    return false;
+}
+
+/// Validates a big-endian secret scalar in the interval [1, n-1].
+public fn private_key_valid(usize private_key, i64 length) -> bool {
+    if (private_key == 0 || length != 32 || !nonzero(private_key, 32)) { return false; }
+    u8 order[32] = [
+        255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 254,
+        186, 174, 220, 230, 175, 72, 160, 59,
+        191, 210, 94, 140, 208, 54, 65, 65,
+    ];
+    return less_than(private_key, &order[0]as usize, 32);
+}
+
+/// Checks SEC 1 compressed or uncompressed public-key encoding bounds.
+/// Curve membership is deliberately left to the arithmetic backend.
+public fn public_key_encoding_valid(usize public_key, i64 length) -> bool {
+    if (public_key == 0) { return false; }
+    i64 prefix = load(public_key);
+    if (!((length == 33 && (prefix == 2 || prefix == 3)) || (length == 65 && prefix == 4))) { return false; }
+    u8 prime[32] = [
+        255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 254, 255, 255, 252, 47,
+    ];
+    if (!less_than(public_key + 1, &prime[0]as usize, 32)) { return false; }
+    if (length == 65 && !less_than(public_key + 33, &prime[0]as usize, 32)) { return false; }
+    return true;
+}
+
+public fn x_only_public_key_encoding_valid(usize public_key, i64 length) -> bool {
+    if (public_key == 0 || length != 32) { return false; }
+    u8 prime[32] = [
+        255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 254,
+        255, 255, 255, 254, 255, 255, 252, 47,
+    ];
+    return less_than(public_key, &prime[0]as usize, 32);
+}

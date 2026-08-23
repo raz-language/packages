@@ -1,0 +1,22 @@
+{
+  "name": "wasm-component",
+  "owners": [
+    "raz-language"
+  ],
+  "versions": [
+    {
+      "archive": "packages/wasm-component/0.1.0.dpk",
+      "checksum": "97d0e24936e12bfc",
+      "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/wasm-component/0.1.0.dpk",
+      "metadata": {
+        "description": "Allocation-free WebAssembly Component Model binary inspection for Raz."
+      },
+      "name": "wasm-component",
+      "owners": [
+        "raz-language"
+      ],
+      "version": "0.1.0",
+      "yanked": false
+    }
+  ]
+}

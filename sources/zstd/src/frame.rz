@@ -1,0 +1,84 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace zstd::frame;
+
+import zstd::error;
+
+public const u64 MAGIC = 4247762216;
+public const i64 MAX_BLOCK_SIZE = 131071;
+
+public struct FrameHeader {
+    bool single_segment;
+    bool checksum;
+    u64 window_size;
+    u64 content_size;
+    bool content_size_known;
+    u64 dictionary_id;
+    i64 header_size;
+}
+
+fn load(usize address) -> u64 { unsafe { return (*((address)as u8*const))as u64; } }
+
+fn little(usize address, i64 count) -> u64 {
+    u64 value = 0;
+    i64 i = 0;
+    while (i < count) {
+        value = value | (load(address + i) << (i * 8));
+        i += 1;
+    }
+    return value;
+}
+
+fn dictionary_length(i64 flag) -> i64 {
+    if (flag == 0) { return 0; }
+    if (flag == 1) { return 1; }
+    if (flag == 2) { return 2; }
+    return 4;
+}
+
+fn content_length(i64 flag, bool single_segment) -> i64 {
+    if (flag == 0) {
+        if (single_segment) { return 1; }
+        return 0;
+    }
+    if (flag == 1) { return 2; }
+    if (flag == 2) { return 4; }
+    return 8;
+}
+
+public fn parse_header(usize input, i64 length, FrameHeader&mut output) -> ZstdError {
+    if (input == 0 || length < 5) { return ZstdError::UnexpectedEnd; }
+    if (little(input, 4) != MAGIC) { return ZstdError::InvalidFrame; }
+    i64 descriptor = load(input + 4)as i64;
+    if ((descriptor & 8) != 0) { return ZstdError::ReservedBit; }
+    i64 content_flag = (descriptor >> 6) & 3;
+    bool single = (descriptor & 32) != 0;
+    i64 dictionary_bytes = dictionary_length(descriptor & 3);
+    i64 content_bytes = content_length(content_flag, single);
+    i64 offset = 5;
+    u64 window = 0;
+    if (!single) {
+        if (offset >= length) { return ZstdError::UnexpectedEnd; }
+        i64 descriptor_value = load(input + offset)as i64;
+        i64 window_log = 10 + (descriptor_value >> 3);
+        u64 window_base = (1 as u64) << window_log;
+        window = window_base + ((window_base >> 3) * ((descriptor_value & 7)as u64));
+        offset += 1;
+    }
+    if (length - offset < dictionary_bytes + content_bytes) { return ZstdError::UnexpectedEnd; }
+    u64 dictionary = little(input + offset, dictionary_bytes);
+    offset += dictionary_bytes;
+    u64 content = little(input + offset, content_bytes);
+    if (content_bytes == 2) { content += 256; }
+    offset += content_bytes;
+    if (single) { window = content; }
+    output.single_segment = single;
+    output.checksum = (descriptor & 4) != 0;
+    output.window_size = window;
+    output.content_size = content;
+    output.content_size_known = content_bytes > 0;
+    output.dictionary_id = dictionary;
+    output.header_size = offset;
+    return ZstdError::None;
+}

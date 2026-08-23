@@ -1,0 +1,228 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace merkle::sha256;
+
+import crypto::hash::sha256;
+
+public enum MerkleError {
+    None,
+    InvalidInput,
+    WorkspaceFull,
+    HashFailure,
+}
+
+fn load(usize address) -> i64 {
+    unsafe {
+        return (*((address)as u8*const))as i64;
+    }
+}
+
+fn store(usize address, i64 value) {
+    unsafe {
+        *((address)as u8*mut) = value as u8;
+    }
+}
+
+fn copy(usize destination, usize source, i64 length) {
+    i64 i = 0;
+
+    while (i < length) {
+        store(destination + i, load(source + i));
+        i += 1;
+    }
+}
+
+fn equal32(usize left, usize right) -> bool {
+    i64 difference = 0;
+    i64 i = 0;
+
+    while (i < 32) {
+        difference |= load(left + i) ^ load(right + i);
+        i += 1;
+    }
+    return difference == 0;
+}
+
+/// Domain-separated leaf hash: SHA-256(0x00 || leaf).
+public fn hash_leaf(usize leaf, i64 length, usize output) -> MerkleError {
+    if (length < 0 || output == 0 || (length > 0 && leaf == 0)) {
+        return MerkleError::InvalidInput;
+    }
+
+    crypto::hash::sha256::Sha256 context;
+
+    crypto::hash::sha256::init(&mut context);
+    context.buffer[0] = 0;
+    context.buffer_length = 1;
+    context.total_length = 1;
+    if (!crypto::hash::sha256::update(&mut context, leaf, length)) {
+        return MerkleError::HashFailure;
+    }
+    if (!crypto::hash::sha256::final(&mut context, output)) {
+        return MerkleError::HashFailure;
+    }
+    return MerkleError::None;
+}
+
+/// Domain-separated branch hash: SHA-256(0x01 || left || right).
+public fn hash_parent(usize left, usize right, usize output) -> MerkleError {
+    if (left == 0 || right == 0 || output == 0) {
+        return MerkleError::InvalidInput;
+    }
+
+    crypto::hash::sha256::Sha256 context;
+
+    crypto::hash::sha256::init(&mut context);
+    context.buffer[0] = 1;
+    context.buffer_length = 1;
+    context.total_length = 1;
+    if (!crypto::hash::sha256::update(&mut context, left, 32)) {
+        return MerkleError::HashFailure;
+    }
+    if (!crypto::hash::sha256::update(&mut context, right, 32)) {
+        return MerkleError::HashFailure;
+    }
+    if (!crypto::hash::sha256::final(&mut context, output)) {
+        return MerkleError::HashFailure;
+    }
+    return MerkleError::None;
+}
+
+/// Reduces contiguous 32-byte leaf hashes in caller-owned workspace.
+/// An odd final node is paired with itself at each level.
+public fn root_from_hashes(
+    usize hashes,
+    i64 count,
+    usize workspace,
+    i64 workspace_capacity,
+    usize output,
+) -> MerkleError {
+    if (
+        count <= 0 ||
+        count > 288230376151711743 ||
+        hashes == 0 ||
+        output == 0 ||
+        workspace_capacity < 0
+    ) {
+        return MerkleError::InvalidInput;
+    }
+
+    i64 required = count * 32;
+
+    if (workspace == 0 || workspace_capacity < required) {
+        return MerkleError::WorkspaceFull;
+    }
+    u8 parent_hash[32];
+    if (count == 1) {
+        i64 byte = 0;
+        while (byte < 32) {
+            store(output + byte, load(hashes + byte));
+            byte += 1;
+        }
+        return MerkleError::None;
+    }
+    if (count == 2) {
+        MerkleError pair_error = hash_parent(hashes, hashes + 32, &mut parent_hash[0]as usize);
+        if (pair_error != MerkleError::None) { return pair_error; }
+        i64 byte = 0;
+        while (byte < 32) {
+            store(output + byte, parent_hash[byte]as i64);
+            byte += 1;
+        }
+        return MerkleError::None;
+    }
+    i64 width = count;
+    usize source = hashes;
+    u8 left_hash[32];
+    u8 right_hash[32];
+
+    while (width > 1) {
+        i64 parents = (width + 1) / 2;
+        i64 i = 0;
+
+        while (i < parents) {
+            i64 left_index = i * 2;
+            i64 right_index = left_index + 1;
+
+            if (right_index >= width) {
+                right_index = left_index;
+            }
+
+            copy(&mut left_hash[0]as usize, source + left_index * 32, 32);
+            copy(&mut right_hash[0]as usize, source + right_index * 32, 32);
+            MerkleError error = hash_parent(
+                &left_hash[0]as usize,
+                &right_hash[0]as usize,
+                &mut parent_hash[0]as usize
+            );
+
+            if (error != MerkleError::None) {
+                return error;
+            }
+            if (parents == 1) {
+                i64 byte = 0;
+                while (byte < 32) {
+                    store(output + byte, parent_hash[byte]as i64);
+                    byte += 1;
+                }
+            } else {
+                copy(workspace + i * 32, &parent_hash[0]as usize, 32);
+            }
+            i += 1;
+        }
+        source = workspace;
+        width = parents;
+    }
+    return MerkleError::None;
+}
+
+/// Verifies a leaf with caller-owned 64-byte scratch storage.
+public fn verify(
+    usize leaf,
+    i64 leaf_length,
+    i64 leaf_index,
+    usize proof,
+    i64 proof_count,
+    usize expected_root,
+    usize workspace,
+    i64 workspace_capacity,
+) -> bool {
+    if (
+        leaf_length < 0 ||
+        leaf_index < 0 ||
+        proof_count < 0 ||
+        expected_root == 0 ||
+        workspace == 0 ||
+        workspace_capacity < 64 ||
+        (leaf_length > 0 && leaf == 0) ||
+        (proof_count > 0 && proof == 0)
+    ) {
+        return false;
+    }
+
+    if (hash_leaf(leaf, leaf_length, workspace) != MerkleError::None) {
+        return false;
+    }
+
+    i64 level = 0;
+    i64 index = leaf_index;
+
+    while (level < proof_count) {
+        usize sibling = proof + level * 32;
+        MerkleError error = MerkleError::None;
+
+        if ((index & 1) == 0) {
+            error = hash_parent(workspace, sibling, workspace + 32);
+        } else {
+            error = hash_parent(sibling, workspace, workspace + 32);
+        }
+        if (error != MerkleError::None) {
+            return false;
+        }
+        copy(workspace, workspace + 32, 32);
+        index >>= 1;
+        level += 1;
+    }
+    return equal32(workspace, expected_root);
+}

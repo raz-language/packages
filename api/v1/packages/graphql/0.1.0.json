@@ -1,0 +1,14 @@
+{
+  "archive": "packages/graphql/0.1.0.dpk",
+  "checksum": "fe963c5e32b9a24e",
+  "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/graphql/0.1.0.dpk",
+  "metadata": {
+    "description": "Bounded GraphQL document and JSON-envelope helpers for Raz clients and gateways."
+  },
+  "name": "graphql",
+  "owners": [
+    "raz-language"
+  ],
+  "version": "0.1.0",
+  "yanked": false
+}

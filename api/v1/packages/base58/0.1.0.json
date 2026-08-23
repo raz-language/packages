@@ -1,0 +1,14 @@
+{
+  "archive": "packages/base58/0.1.0.dpk",
+  "checksum": "c53e727b8aa98b76",
+  "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/base58/0.1.0.dpk",
+  "metadata": {
+    "description": "Allocation-free Bitcoin-alphabet Base58 for Raz."
+  },
+  "name": "base58",
+  "owners": [
+    "raz-language"
+  ],
+  "version": "0.1.0",
+  "yanked": false
+}

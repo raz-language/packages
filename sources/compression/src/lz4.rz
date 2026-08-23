@@ -1,0 +1,50 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace compression::lz4;
+
+import std::compress::lz4;
+
+public struct Encoder {
+    std::compress::lz4::Encoder inner;
+}
+
+public fn create_encoder() -> Encoder {
+    return Encoder { inner: std::compress::lz4::create_encoder() };
+}
+
+public fn encoder_valid(Encoder& encoder) -> bool {
+    return std::compress::lz4::encoder_valid(&encoder.inner);
+}
+
+public fn reset(Encoder&mut encoder) {
+    std::compress::lz4::reset(&mut encoder.inner);
+}
+
+public fn compress_bound(i64 input_length) -> i64 {
+    return std::compress::lz4::compress_bound(input_length);
+}
+
+public fn compress(
+    Encoder&mut encoder,
+    usize input,
+    i64 input_length,
+    usize output,
+    i64 output_capacity,
+) -> i64 {
+    return std::compress::lz4::compress(
+        &mut encoder.inner,
+        input,
+        input_length,
+        output,
+        output_capacity,
+    );
+}
+
+public fn decompress(usize input, i64 input_length, usize output, i64 output_capacity) -> i64 {
+    return std::compress::lz4::decompress(input, input_length, output, output_capacity);
+}
+
+public fn destroy(Encoder&mut encoder) {
+    std::compress::lz4::destroy(&mut encoder.inner);
+}

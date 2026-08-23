@@ -1,0 +1,22 @@
+{
+  "name": "mmap",
+  "owners": [
+    "raz-language"
+  ],
+  "versions": [
+    {
+      "archive": "packages/mmap/0.1.0.dpk",
+      "checksum": "bc5a72cee690f388",
+      "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/mmap/0.1.0.dpk",
+      "metadata": {
+        "description": "Owned anonymous virtual-memory mappings for Raz."
+      },
+      "name": "mmap",
+      "owners": [
+        "raz-language"
+      ],
+      "version": "0.1.0",
+      "yanked": false
+    }
+  ]
+}

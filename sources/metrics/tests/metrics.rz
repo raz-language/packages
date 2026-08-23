@@ -1,0 +1,30 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import metrics::counter;
+import metrics::histogram;
+import metrics::prometheus;
+
+fn main() -> i64 {
+    Counter counter = metrics::counter::create();
+    if (!metrics::counter::add(&mut counter, 4) || metrics::counter::load(&counter) != 4) { return 1; }
+
+    i64 boundaries[3] = [10, 50, 100];
+    i64 counts[4];
+    Histogram histogram = metrics::histogram::create(
+        &boundaries[0]as usize,
+        &mut counts[0]as usize,
+        3
+    );
+    if (!metrics::histogram::observe(&mut histogram, 25) || metrics::histogram::cumulative(&histogram, 1) != 1) {
+        return 2;
+    }
+
+    u8 name[8] = [114, 101, 113, 117, 101, 115, 116, 115];
+    u8 output[32];
+    PrometheusWriter writer = metrics::prometheus::create(&mut output[0]as usize, 32);
+    if (metrics::prometheus::counter(&mut writer, &name[0]as usize, 8, 4) != PrometheusError::None) {
+        return 3;
+    }
+    return 0;
+}

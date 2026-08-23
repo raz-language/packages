@@ -1,0 +1,10 @@
+import xml::reader;
+
+fn test_xml_tokens() -> i64 {
+    u8 source[21] = [60,114,111,111,116,32,105,100,61,34,55,34,62,111,107,60,47,114,111,111,116];
+    XmlReader reader = xml::reader::create(&mut source[0]as usize, 21);
+    XmlToken token;
+    if (xml::reader::next(&mut reader, &mut token) != XmlError::None) { return 1; }
+    if (token.kind != XmlKind::StartElement || token.name.length != 4) { return 2; }
+    return 0;
+}

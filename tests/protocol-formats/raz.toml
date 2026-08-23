@@ -1,0 +1,15 @@
+# Copyright 2026 Mario Vinciguerra
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "package-protocol-formats-tests"
+version = "0.1.0"
+kind = "executable"
+entry = "src/main.rz"
+
+[dependencies]
+core = "../../../raz/library/core"
+quic = "../../sources/quic"
+secp256k1 = "../../sources/secp256k1"
+wasm_component = "../../sources/wasm-component"
+zstd = "../../sources/zstd"

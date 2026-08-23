@@ -1,0 +1,14 @@
+{
+  "archive": "packages/quic/0.1.0.dpk",
+  "checksum": "980119815eef1ef3",
+  "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/quic/0.1.0.dpk",
+  "metadata": {
+    "description": "Bounded QUIC wire primitives for Raz."
+  },
+  "name": "quic",
+  "owners": [
+    "raz-language"
+  ],
+  "version": "0.1.0",
+  "yanked": false
+}

@@ -1,0 +1,102 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace dns::name;
+
+import dns::error;
+import dns::wire;
+
+fn load(usize address) -> i64 { unsafe { return (*((address)as u8*const))as i64; } }
+fn store(usize address, i64 value) { unsafe { *((address)as u8*mut) = value as u8; } }
+
+/// Encodes a presentation-format name into RFC 1035 labels.
+public fn encode(DnsWriter&mut writer, usize name, i64 length) -> DnsError {
+    if (name == 0 || length <= 0 || length > 253) { return DnsError::InvalidName; }
+    if (length == 1 && load(name) == 46) { return dns::wire::write_u8(writer, 0); }
+
+    i64 mark = writer.offset;
+    i64 start = 0;
+    i64 total = 1;
+    while (start < length) {
+        i64 end = start;
+        while (end < length && load(name + end) != 46) { end += 1; }
+        i64 label_length = end - start;
+        if (label_length <= 0 || label_length > 63 || total + 1 + label_length > 255) {
+            writer.offset = mark;
+            return DnsError::InvalidName;
+        }
+        if (dns::wire::write_u8(writer, label_length) != DnsError::None ||
+            dns::wire::write_bytes(writer, name + start, label_length) != DnsError::None) {
+            writer.offset = mark;
+            return DnsError::OutputFull;
+        }
+        total += 1 + label_length;
+        if (end == length) { break; }
+        start = end + 1;
+        if (start == length) { break; }
+    }
+    if (dns::wire::write_u8(writer, 0) != DnsError::None) {
+        writer.offset = mark;
+        return DnsError::OutputFull;
+    }
+    return DnsError::None;
+}
+
+/// Decodes a possibly compressed name. `consumed` advances the original stream
+/// only through its labels or first compression pointer.
+public fn decode(
+    usize message,
+    i64 message_length,
+    i64 start,
+    usize output,
+    i64 capacity,
+    i64&mut written,
+    i64&mut consumed,
+) -> DnsError {
+    *written = 0;
+    *consumed = 0;
+    if (message == 0 || message_length <= 0 || start < 0 || start >= message_length || capacity < 0 ||
+        (capacity > 0 && output == 0)) { return DnsError::InvalidInput; }
+
+    i64 offset = start;
+    i64 jumps = 0;
+    bool jumped = false;
+    while (true) {
+        if (offset < 0 || offset >= message_length) { return DnsError::UnexpectedEnd; }
+        i64 length = load(message + offset);
+        if ((length & 192) == 192) {
+            if (offset + 1 >= message_length) { return DnsError::UnexpectedEnd; }
+            i64 pointer = ((length & 63) << 8) | load(message + offset + 1);
+            if (!jumped) { *consumed += 2; }
+            offset = pointer;
+            jumped = true;
+            jumps += 1;
+            if (jumps > message_length) { return DnsError::CompressionLoop; }
+            continue;
+        }
+        if ((length & 192) != 0 || length > 63) { return DnsError::InvalidName; }
+        offset += 1;
+        if (!jumped) { *consumed += 1; }
+        if (length == 0) { return DnsError::None; }
+        if (offset + length > message_length) { return DnsError::UnexpectedEnd; }
+        if (*written > 0) {
+            if (*written >= capacity) { return DnsError::OutputFull; }
+            store(output + *written, 46);
+            *written += 1;
+        }
+        if (length > capacity - *written) { return DnsError::OutputFull; }
+        i64 i = 0;
+        while (i < length) { store(output + *written + i, load(message + offset + i)); i += 1; }
+        *written += length;
+        offset += length;
+        if (!jumped) { *consumed += length; }
+        if (*written > 253) { return DnsError::InvalidName; }
+    }
+    return DnsError::InvalidName;
+}
+
+public fn skip(usize message, i64 message_length, i64 start, i64&mut consumed) -> DnsError {
+    u8 scratch[253];
+    i64 written = 0;
+    return decode(message, message_length, start, &mut scratch[0]as usize, 253, &mut written, consumed);
+}

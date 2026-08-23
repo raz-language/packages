@@ -98,12 +98,12 @@ public fn scram_hi(
     u8 acc[32];
 
     if (
-        !crypto::mac::hmac::sha256(
+        !hmac::sha256(
             password,
             password_length,
-            &block[0]as usize,
+            (&block[0])as usize,
             salt_length + 4,
-            &mut u[0]as usize
+            (&mut u[0])as usize
         )
     ) {
         return Result<bool, AuthError>::Error(AuthError::CryptoFailure);
@@ -117,7 +117,7 @@ public fn scram_hi(
     i64 round = 1;
 
     while (round<iterations) {
-        if (!crypto::mac::hmac::sha256(password, password_length, &u[0]as usize, 32, &mut u[0]as usize)) {
+        if (!hmac::sha256(password, password_length, (&u[0])as usize, 32, (&mut u[0])as usize)) {
             return Result<bool, AuthError>::Error(AuthError::CryptoFailure);
         }
         i = 0;
@@ -140,17 +140,17 @@ public fn scram_hi(
 public fn client_key(usize salted_password, usize output) -> bool {
     u8 k[9] = [67, 108, 105, 101, 110, 116, 32, 75, 101];
 
-    return crypto::mac::hmac::sha256(salted_password, 32, &k[0]as usize, 9, output);
+    return hmac::sha256(salted_password, 32, (&k[0])as usize, 9, output);
 }
 
 public fn server_key(usize salted_password, usize output) -> bool {
     u8 k[9] = [83, 101, 114, 118, 101, 114, 32, 75, 101];
 
-    return crypto::mac::hmac::sha256(salted_password, 32, &k[0]as usize, 9, output);
+    return hmac::sha256(salted_password, 32, (&k[0])as usize, 9, output);
 }
 
 public fn stored_key(usize client_key_bytes, usize output) -> bool {
-    return crypto::hash::sha256::digest(client_key_bytes, 32, output);
+    return sha256::digest(client_key_bytes, 32, output);
 }
 
 public fn xor32(usize left, usize right, usize output) {
@@ -289,7 +289,7 @@ public fn scram_begin(
         return Result<i64, ScramError>::Error(ScramError::CryptoFailure);
     }
 
-    auto encoded = std::encoding::base64::encode(&entropy[0]as usize, 18, &mut client.nonce[0]as usize, 24);
+    Result<i64, std::encoding::base64::Base64Error> encoded = std::encoding::base64::encode(&entropy[0]as usize, 18, &mut client.nonce[0]as usize, 24);
 
     if (encoded.is_error()) {
         return Result<i64, ScramError>::Error(ScramError::CryptoFailure);
@@ -410,7 +410,7 @@ public fn scram_continue(
     }
 
     u8 salt[256];
-    auto decoded = std::encoding::base64::decode(salt64.data, salt64.length, &mut salt[0]as usize, 256);
+    auto decoded = std::encoding::base64::decode(salt64.data, salt64.length, (&mut salt[0])as usize, 256);
 
     if (decoded.is_error()) {
         return Result<i64, ScramError>::Error(ScramError::InvalidSalt);
@@ -421,10 +421,10 @@ public fn scram_continue(
     auto hi = scram_hi(
         password,
         password_length,
-        &salt[0]as usize,
+        (&salt[0])as usize,
         decoded.unwrap(),
         iterations,
-        &mut salted[0]as usize,
+        (&mut salted[0])as usize,
     );
     if (hi.is_error()) {
         return Result<i64, ScramError>::Error(ScramError::CryptoFailure);
@@ -433,7 +433,7 @@ public fn scram_continue(
     i64 c = 0;
     u8 channel[7] = [99, 61, 98, 105, 119, 115, 44];
     // c=biws,
-    c = append_bytes(&mut client.client_final_without_proof[0]as usize, 768, c, &channel[0]as usize, 7);
+    c = append_bytes(&mut client.client_final_without_proof[0]as usize, 768, c, (&channel[0])as usize, 7);
     c = put(&mut client.client_final_without_proof[0]as usize, 768, c, 114);
     c = put(&mut client.client_final_without_proof[0]as usize, 768, c, 61);
     c = append_bytes(&mut client.client_final_without_proof[0]as usize, 768, c, nonce.data, nonce.length);
@@ -448,8 +448,8 @@ public fn scram_continue(
     u8 proof[32];
 
     if (
-        !client_key(&salted[0]as usize, &mut client_key_bytes[0]as usize) ||
-        !stored_key(&client_key_bytes[0]as usize, &mut stored[0]as usize)
+        !client_key((&salted[0])as usize, (&mut client_key_bytes[0])as usize) ||
+        !stored_key((&client_key_bytes[0])as usize, (&mut stored[0])as usize)
     ) {
         return Result<i64, ScramError>::Error(ScramError::CryptoFailure);
     }
@@ -458,23 +458,23 @@ public fn scram_continue(
     i64 auth_length = 0;
 
     auth_length = append_bytes(
-        &mut auth_message[0]as usize,
+        (&mut auth_message[0])as usize,
         2048,
         auth_length,
         &client.client_first_bare[0]as usize,
         client.client_first_bare_length,
     );
-    auth_length = put(&mut auth_message[0]as usize, 2048, auth_length, 44);
+    auth_length = put((&mut auth_message[0])as usize, 2048, auth_length, 44);
     auth_length = append_bytes(
-        &mut auth_message[0]as usize,
+        (&mut auth_message[0])as usize,
         2048,
         auth_length,
         server_first,
         server_first_length,
     );
-    auth_length = put(&mut auth_message[0]as usize, 2048, auth_length, 44);
+    auth_length = put((&mut auth_message[0])as usize, 2048, auth_length, 44);
     auth_length = append_bytes(
-        &mut auth_message[0]as usize,
+        (&mut auth_message[0])as usize,
         2048,
         auth_length,
         &client.client_final_without_proof[0]as usize,
@@ -482,26 +482,26 @@ public fn scram_continue(
     );
     if (
         auth_length < 0 ||
-        !crypto::mac::hmac::sha256(
-            &stored[0]as usize,
+        !hmac::sha256(
+            (&stored[0])as usize,
             32,
-            &auth_message[0]as usize,
+            (&auth_message[0])as usize,
             auth_length,
-            &mut client_signature[0]as usize,
+            (&mut client_signature[0])as usize,
         )
     ) {
         return Result<i64, ScramError>::Error(ScramError::CryptoFailure);
     }
-    xor32(&client_key_bytes[0]as usize, &client_signature[0]as usize, &mut proof[0]as usize);
+    xor32((&client_key_bytes[0])as usize, (&client_signature[0])as usize, (&mut proof[0])as usize);
 
     u8 server_key_bytes[32];
 
     if (
-        !server_key(&salted[0]as usize, &mut server_key_bytes[0]as usize) ||
-        !crypto::mac::hmac::sha256(
-            &server_key_bytes[0]as usize,
+        !server_key((&salted[0])as usize, (&mut server_key_bytes[0])as usize) ||
+        !hmac::sha256(
+            (&server_key_bytes[0])as usize,
             32,
-            &auth_message[0]as usize,
+            (&auth_message[0])as usize,
             auth_length,
             &mut client.server_signature[0]as usize,
         )
@@ -519,17 +519,17 @@ public fn scram_continue(
         return Result<i64, ScramError>::Error(ScramError::OutputFull);
     }
 
-    auto proof64 = std::encoding::base64::encode(&proof[0]as usize, 32, output + out, output_capacity - out);
+    auto proof64 = std::encoding::base64::encode((&proof[0])as usize, 32, output + out, output_capacity - out);
 
     if (proof64.is_error()) {
         return Result<i64, ScramError>::Error(ScramError::OutputFull);
     }
     out += proof64.unwrap();
-    crypto::secure::zeroize(&mut salted[0]as usize, 32);
-    crypto::secure::zeroize(&mut client_key_bytes[0]as usize, 32);
-    crypto::secure::zeroize(&mut server_key_bytes[0]as usize, 32);
-    crypto::secure::zeroize(&mut client_signature[0]as usize, 32);
-    crypto::secure::zeroize(&mut proof[0]as usize, 32);
+    crypto::secure::zeroize((&mut salted[0])as usize, 32);
+    crypto::secure::zeroize((&mut client_key_bytes[0])as usize, 32);
+    crypto::secure::zeroize((&mut server_key_bytes[0])as usize, 32);
+    crypto::secure::zeroize((&mut client_signature[0])as usize, 32);
+    crypto::secure::zeroize((&mut proof[0])as usize, 32);
     return Result<i64, ScramError>::Ok(out);
 }
 
@@ -556,15 +556,15 @@ public fn scram_verify_final(
     }
 
     u8 decoded[64];
-    auto result = std::encoding::base64::decode(proof64.data, proof64.length, &mut decoded[0]as usize, 64);
+    auto result = std::encoding::base64::decode(proof64.data, proof64.length, (&mut decoded[0])as usize, 64);
 
     if (result.is_error() || result.unwrap() != 32) {
         return Result<bool, ScramError>::Error(ScramError::InvalidProof);
     }
 
-    bool valid = crypto::secure::equal(&decoded[0]as usize, &client.server_signature[0]as usize, 32);
+    bool valid = crypto::secure::equal((&decoded[0])as usize, &client.server_signature[0]as usize, 32);
 
-    crypto::secure::zeroize(&mut decoded[0]as usize, 64);
+    crypto::secure::zeroize((&mut decoded[0])as usize, 64);
     if (!valid) {
         return Result<bool, ScramError>::Error(ScramError::InvalidProof);
     }

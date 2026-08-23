@@ -1,0 +1,22 @@
+{
+  "name": "decimal",
+  "owners": [
+    "raz-language"
+  ],
+  "versions": [
+    {
+      "archive": "packages/decimal/0.1.0.dpk",
+      "checksum": "495744181419be33",
+      "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/decimal/0.1.0.dpk",
+      "metadata": {
+        "description": "Checked fixed-scale decimal arithmetic for finance and deterministic applications."
+      },
+      "name": "decimal",
+      "owners": [
+        "raz-language"
+      ],
+      "version": "0.1.0",
+      "yanked": false
+    }
+  ]
+}

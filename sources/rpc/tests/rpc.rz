@@ -1,0 +1,43 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import rpc::error;
+import rpc::frame;
+import rpc::pending;
+
+fn main() -> i64 {
+    u8 payload[3] = [114, 97, 122];
+    u8 encoded[64];
+    FrameHeader header = FrameHeader {
+        kind: RpcKind::Request,
+        flags: 0,
+        method: 7,
+        request_id: 42,
+        status: 0,
+        payload_length: 0,
+        payload_crc32: 0,
+    };
+    i64 written = 0;
+    if (rpc::frame::encode(&header, &payload[0]as usize, 3, &mut encoded[0]as usize, 64, &mut written) != RpcError::None) {
+        return 1;
+    }
+    FrameDecoder decoder = rpc::frame::decoder(&encoded[0]as usize, written);
+    RpcFrame frame;
+    if (rpc::frame::next(&mut decoder, &mut frame) != RpcError::None || frame.header.request_id != 42) {
+        return 2;
+    }
+
+    u64 ids[4];
+    i64 deadlines[4];
+    u8 states[4];
+    PendingTable pending = rpc::pending::create(
+        &mut ids[0]as usize,
+        &mut deadlines[0]as usize,
+        &mut states[0]as usize,
+        4
+    );
+    if (!rpc::pending::register(&mut pending, 42, 100) || !rpc::pending::complete(&mut pending, 42)) {
+        return 3;
+    }
+    return 0;
+}

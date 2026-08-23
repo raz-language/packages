@@ -1,0 +1,146 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace metrics::prometheus;
+
+public enum PrometheusError {
+    None,
+    InvalidName,
+    InvalidInput,
+    OutputFull,
+}
+
+public struct PrometheusWriter {
+    usize output;
+    i64 capacity;
+    i64 cursor;
+    PrometheusError error;
+}
+
+fn load(usize address) -> i64 {
+    unsafe { return (*((address)as u8*const))as i64; }
+}
+
+fn store(usize address, i64 value) {
+    unsafe { *((address)as u8*mut) = value as u8; }
+}
+
+public fn create(usize output, i64 capacity) -> PrometheusWriter {
+    PrometheusError error = PrometheusError::None;
+
+    if (capacity < 0 || (capacity > 0 && output == 0)) { error = PrometheusError::InvalidInput; }
+    return PrometheusWriter { output: output, capacity: capacity, cursor: 0, error: error };
+}
+
+public fn written(PrometheusWriter& writer) -> i64 { return writer.cursor; }
+public fn status(PrometheusWriter& writer) -> PrometheusError { return writer.error; }
+
+fn reserve(PrometheusWriter&mut writer, i64 length) -> bool {
+    if (writer.error != PrometheusError::None) { return false; }
+    if (length < 0 || writer.cursor > writer.capacity - length) {
+        writer.error = PrometheusError::OutputFull;
+        return false;
+    }
+    return true;
+}
+
+fn write_byte(PrometheusWriter&mut writer, i64 byte) -> bool {
+    if (!reserve(writer, 1)) { return false; }
+    store(writer.output + writer.cursor, byte);
+    writer.cursor += 1;
+    return true;
+}
+
+fn valid_name(usize name, i64 length) -> bool {
+    if (length <= 0 || name == 0) { return false; }
+
+    i64 i = 0;
+
+    while (i < length) {
+        i64 byte = load(name + i);
+        bool valid =
+            (byte >= 65 && byte <= 90) ||
+            (byte >= 97 && byte <= 122) ||
+            (byte >= 48 && byte <= 57 && i > 0) ||
+            byte == 95 ||
+            byte == 58;
+
+        if (!valid) { return false; }
+        i += 1;
+    }
+    return true;
+}
+
+fn write_name(PrometheusWriter&mut writer, usize name, i64 length) -> bool {
+    if (!valid_name(name, length)) {
+        writer.error = PrometheusError::InvalidName;
+        return false;
+    }
+    if (!reserve(writer, length)) { return false; }
+
+    i64 i = 0;
+
+    while (i < length) {
+        store(writer.output + writer.cursor + i, load(name + i));
+        i += 1;
+    }
+    writer.cursor += length;
+    return true;
+}
+
+fn write_i64(PrometheusWriter&mut writer, i64 value) -> bool {
+    u8 digits[20];
+    i64 count = 0;
+    bool negative = value < 0;
+    u64 magnitude = 0;
+
+    if (negative) {
+        magnitude = (-(value + 1))as u64 + 1;
+    } else {
+        magnitude = value as u64;
+    }
+    if (magnitude == 0) {
+        digits[0] = 48;
+        count = 1;
+    }
+    while (magnitude > 0) {
+        digits[count] = (48 + magnitude % 10)as u8;
+        magnitude /= 10;
+        count += 1;
+    }
+    i64 sign_length = 0;
+
+    if (negative) { sign_length = 1; }
+    if (!reserve(writer, count + sign_length)) { return false; }
+    if (negative) { write_byte(writer, 45); }
+    while (count > 0) {
+        count -= 1;
+        write_byte(writer, digits[count]as i64);
+    }
+    return true;
+}
+
+fn sample(PrometheusWriter&mut writer, usize name, i64 name_length, i64 value) -> PrometheusError {
+    i64 start = writer.cursor;
+
+    if (!write_name(writer, name, name_length) ||
+        !write_byte(writer, 32) ||
+        !write_i64(writer, value) ||
+        !write_byte(writer, 10)) {
+        writer.cursor = start;
+        return writer.error;
+    }
+    return PrometheusError::None;
+}
+
+public fn counter(PrometheusWriter&mut writer, usize name, i64 name_length, i64 value) -> PrometheusError {
+    if (value < 0) {
+        writer.error = PrometheusError::InvalidInput;
+        return writer.error;
+    }
+    return sample(writer, name, name_length, value);
+}
+
+public fn gauge(PrometheusWriter&mut writer, usize name, i64 name_length, i64 value) -> PrometheusError {
+    return sample(writer, name, name_length, value);
+}

@@ -1,0 +1,41 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import base58::bitcoin;
+
+fn main() -> i64 {
+    u8 input[6] = [0, 0, 104, 101, 108, 108];
+    u8 encoded[16];
+    u8 decoded[16];
+    i64 encoded_length = 0;
+    i64 decoded_length = 0;
+
+    if (
+        base58::bitcoin::encode(&input[0]as usize, 6, &mut encoded[0]as usize, 16, &mut encoded_length) !=
+        Base58Error::None
+    ) {
+        return 1;
+    }
+    if (
+        base58::bitcoin::decode(
+            &encoded[0]as usize,
+            encoded_length,
+            &mut decoded[0]as usize,
+            16,
+            &mut decoded_length
+        ) != Base58Error::None ||
+        decoded_length != 6
+    ) {
+        return 2;
+    }
+
+    i64 i = 0;
+
+    while (i < 6) {
+        if (input[i] != decoded[i]) {
+            return 3;
+        }
+        i += 1;
+    }
+    return 0;
+}

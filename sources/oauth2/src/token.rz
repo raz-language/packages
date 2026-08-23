@@ -1,0 +1,182 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace oauth2::token;
+
+import alloc::string;
+import core::bytes;
+import oauth2::error;
+import oauth2::form;
+import oauth2::pkce;
+import std::encoding::json;
+import std::encoding::json::document;
+
+public struct TokenRequest {
+    BytesView code;
+    BytesView redirect_uri;
+    BytesView client_id;
+    BytesView code_verifier;
+}
+
+public struct TokenResponse {
+    JsonDocument document;
+    i64 access_token_node;
+    i64 token_type_node;
+    i64 expires_in_node;
+    i64 refresh_token_node;
+    i64 scope_node;
+    i64 error_node;
+    i64 error_description_node;
+    bool success;
+}
+
+public fn empty_response() -> TokenResponse {
+    return TokenResponse {
+        document: std::encoding::json::document::empty(),
+        access_token_node: -1,
+        token_type_node: -1,
+        expires_in_node: -1,
+        refresh_token_node: -1,
+        scope_node: -1,
+        error_node: -1,
+        error_description_node: -1,
+        success: false,
+    };
+}
+
+fn add(FormWriter&mut writer, usize name, i64 name_length, BytesView value) -> OAuth2Error {
+    return oauth2::form::field(writer, name, name_length, value.data, value.length);
+}
+
+/// Writes an authorization-code token request form body.
+public fn encode_request(
+    TokenRequest& request,
+    usize output,
+    i64 capacity,
+    i64&mut written,
+) -> OAuth2Error {
+    *written = 0;
+    if (
+        request.code.length <= 0 || request.code.data == 0 ||
+        request.redirect_uri.length <= 0 || request.redirect_uri.data == 0 ||
+        request.client_id.length <= 0 || request.client_id.data == 0 ||
+        !oauth2::pkce::valid_verifier(request.code_verifier.data, request.code_verifier.length)
+    ) {
+        return OAuth2Error::InvalidInput;
+    }
+
+    FormWriter writer = oauth2::form::create(output, capacity);
+    u8 grant_type[10] = [103, 114, 97, 110, 116, 95, 116, 121, 112, 101];
+    u8 authorization_code[18] = [97, 117, 116, 104, 111, 114, 105, 122, 97, 116, 105, 111, 110, 95, 99, 111, 100, 101];
+    u8 code[4] = [99, 111, 100, 101];
+    u8 redirect_uri[12] = [114, 101, 100, 105, 114, 101, 99, 116, 95, 117, 114, 105];
+    u8 client_id[9] = [99, 108, 105, 101, 110, 116, 95, 105, 100];
+    u8 verifier[13] = [99, 111, 100, 101, 95, 118, 101, 114, 105, 102, 105, 101, 114];
+
+    OAuth2Error result = oauth2::form::field(&mut writer, &grant_type[0]as usize, 10, &authorization_code[0]as usize, 18);
+    if (result == OAuth2Error::None) { result = add(&mut writer, &code[0]as usize, 4, request.code); }
+    if (result == OAuth2Error::None) { result = add(&mut writer, &redirect_uri[0]as usize, 12, request.redirect_uri); }
+    if (result == OAuth2Error::None) { result = add(&mut writer, &client_id[0]as usize, 9, request.client_id); }
+    if (result == OAuth2Error::None) { result = add(&mut writer, &verifier[0]as usize, 13, request.code_verifier); }
+
+    if (result != OAuth2Error::None) { return result; }
+    *written = oauth2::form::written(&writer);
+    return OAuth2Error::None;
+}
+
+fn lookup(TokenResponse&mut response, i64 root, usize key, i64 length, String&mut scratch) -> i64 {
+    return std::encoding::json::document::object_get(&response.document, root, key, length, scratch);
+}
+
+fn is_kind(TokenResponse& response, i64 node, JsonValueKind expected) -> bool {
+    if (node < 0) { return false; }
+    JsonValueKind actual;
+    return std::encoding::json::document::kind_at(&response.document, node, &mut actual) && actual == expected;
+}
+
+/// Parses a successful or error token endpoint JSON response without copying its source bytes.
+public fn parse_response(
+    usize input,
+    i64 length,
+    i64 max_depth,
+    TokenResponse&mut response,
+) -> OAuth2Error {
+    JsonError parsed = std::encoding::json::document::parse_borrowed(input, length, max_depth, &mut response.document);
+    if (parsed != JsonError::None) { return OAuth2Error::JsonFailure; }
+
+    i64 root = std::encoding::json::document::root_index(&response.document);
+    JsonValueKind root_kind;
+    if (!std::encoding::json::document::kind_at(&response.document, root, &mut root_kind) || root_kind != JsonValueKind::Object) {
+        return OAuth2Error::InvalidResponse;
+    }
+
+    String scratch = alloc::string::with_capacity(32);
+    u8 access_token[12] = [97, 99, 99, 101, 115, 115, 95, 116, 111, 107, 101, 110];
+    u8 token_type[10] = [116, 111, 107, 101, 110, 95, 116, 121, 112, 101];
+    u8 expires_in[10] = [101, 120, 112, 105, 114, 101, 115, 95, 105, 110];
+    u8 refresh_token[13] = [114, 101, 102, 114, 101, 115, 104, 95, 116, 111, 107, 101, 110];
+    u8 scope[5] = [115, 99, 111, 112, 101];
+    u8 error[5] = [101, 114, 114, 111, 114];
+    u8 description[17] = [101, 114, 114, 111, 114, 95, 100, 101, 115, 99, 114, 105, 112, 116, 105, 111, 110];
+
+    response.access_token_node = lookup(response, root, &access_token[0]as usize, 12, &mut scratch);
+    response.token_type_node = lookup(response, root, &token_type[0]as usize, 10, &mut scratch);
+    response.expires_in_node = lookup(response, root, &expires_in[0]as usize, 10, &mut scratch);
+    response.refresh_token_node = lookup(response, root, &refresh_token[0]as usize, 13, &mut scratch);
+    response.scope_node = lookup(response, root, &scope[0]as usize, 5, &mut scratch);
+    response.error_node = lookup(response, root, &error[0]as usize, 5, &mut scratch);
+    response.error_description_node = lookup(response, root, &description[0]as usize, 17, &mut scratch);
+
+    if (response.error_node >= 0) {
+        response.success = false;
+        if (!is_kind(response, response.error_node, JsonValueKind::String)) { return OAuth2Error::InvalidResponse; }
+        return OAuth2Error::None;
+    }
+    if (
+        !is_kind(response, response.access_token_node, JsonValueKind::String) ||
+        !is_kind(response, response.token_type_node, JsonValueKind::String)
+    ) {
+        return OAuth2Error::InvalidResponse;
+    }
+    if (response.expires_in_node >= 0 && !is_kind(response, response.expires_in_node, JsonValueKind::Number)) {
+        return OAuth2Error::InvalidResponse;
+    }
+    response.success = true;
+    return OAuth2Error::None;
+}
+
+public fn successful(TokenResponse& response) -> bool { return response.success; }
+
+fn decode(TokenResponse& response, i64 node, String&mut output) -> bool {
+    return node >= 0 && std::encoding::json::document::decode_string(&response.document, node, output);
+}
+
+public fn access_token(TokenResponse& response, String&mut output) -> bool {
+    return response.success && decode(response, response.access_token_node, output);
+}
+
+public fn token_type(TokenResponse& response, String&mut output) -> bool {
+    return response.success && decode(response, response.token_type_node, output);
+}
+
+public fn refresh_token(TokenResponse& response, String&mut output) -> bool {
+    return response.success && decode(response, response.refresh_token_node, output);
+}
+
+public fn scope(TokenResponse& response, String&mut output) -> bool {
+    return decode(response, response.scope_node, output);
+}
+
+public fn error_code(TokenResponse& response, String&mut output) -> bool {
+    return !response.success && decode(response, response.error_node, output);
+}
+
+public fn error_description(TokenResponse& response, String&mut output) -> bool {
+    return !response.success && decode(response, response.error_description_node, output);
+}
+
+public fn expires_in(TokenResponse& response, i64&mut seconds) -> bool {
+    return response.success && response.expires_in_node >= 0 &&
+        std::encoding::json::document::number_i64(&response.document, response.expires_in_node, seconds) &&
+        *seconds >= 0;
+}

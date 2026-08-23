@@ -1,0 +1,100 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace quic::transport;
+
+import quic::error;
+import quic::varint;
+
+public const u64 ORIGINAL_DESTINATION_CONNECTION_ID = 0;
+public const u64 MAX_IDLE_TIMEOUT = 1;
+public const u64 STATELESS_RESET_TOKEN = 2;
+public const u64 MAX_UDP_PAYLOAD_SIZE = 3;
+public const u64 INITIAL_MAX_DATA = 4;
+public const u64 INITIAL_MAX_STREAM_DATA_BIDI_LOCAL = 5;
+public const u64 INITIAL_MAX_STREAM_DATA_BIDI_REMOTE = 6;
+public const u64 INITIAL_MAX_STREAM_DATA_UNI = 7;
+public const u64 INITIAL_MAX_STREAMS_BIDI = 8;
+public const u64 INITIAL_MAX_STREAMS_UNI = 9;
+public const u64 ACK_DELAY_EXPONENT = 10;
+public const u64 MAX_ACK_DELAY = 11;
+public const u64 DISABLE_ACTIVE_MIGRATION = 12;
+public const u64 ACTIVE_CONNECTION_ID_LIMIT = 14;
+
+public struct ParameterView {
+    u64 id;
+    usize value;
+    i64 length;
+}
+
+public struct ParameterReader {
+    usize input;
+    i64 length;
+    i64 offset;
+}
+
+fn copy(usize destination, usize source, i64 length) {
+    i64 i = 0;
+    while (i < length) {
+        unsafe { *((destination + i)as u8*mut) = *((source + i)as u8*const); }
+        i += 1;
+    }
+}
+
+public fn reader(usize input, i64 length) -> ParameterReader {
+    return ParameterReader { input: input, length: length, offset: 0 };
+}
+
+public fn next(ParameterReader&mut reader, ParameterView&mut output) -> QuicError {
+    if (reader.offset == reader.length) { return QuicError::End; }
+    if (reader.input == 0 || reader.offset < 0 || reader.offset > reader.length) { return QuicError::InvalidInput; }
+    u64 id = 0;
+    i64 used = 0;
+    QuicError error = quic::varint::read(reader.input + reader.offset, reader.length - reader.offset, &mut id, &mut used);
+    if (error != QuicError::None) { return error; }
+    reader.offset += used;
+    u64 value_length = 0;
+    error = quic::varint::read(reader.input + reader.offset, reader.length - reader.offset, &mut value_length, &mut used);
+    if (error != QuicError::None) { return error; }
+    reader.offset += used;
+    if (value_length > ((reader.length - reader.offset)as u64)) { return QuicError::UnexpectedEnd; }
+    output.id = id;
+    output.value = reader.input + reader.offset;
+    output.length = value_length as i64;
+    reader.offset += output.length;
+    return QuicError::None;
+}
+
+public fn write_parameter(
+    u64 id,
+    usize value,
+    i64 value_length,
+    usize output,
+    i64 capacity,
+    i64&mut written,
+) -> QuicError {
+    *written = 0;
+    if (value_length < 0 || (value_length > 0 && value == 0) || output == 0) { return QuicError::InvalidInput; }
+    i64 id_length = quic::varint::encoded_length(id);
+    i64 size_length = quic::varint::encoded_length(value_length as u64);
+    if (id_length == 0 || size_length == 0) { return QuicError::InvalidParameter; }
+    if (capacity < id_length + size_length + value_length) { return QuicError::OutputFull; }
+    i64 part = 0;
+    QuicError error = quic::varint::write(id, output, capacity, &mut part);
+    if (error != QuicError::None) { return error; }
+    i64 offset = part;
+    error = quic::varint::write(value_length as u64, output + offset, capacity - offset, &mut part);
+    if (error != QuicError::None) { return error; }
+    offset += part;
+    copy(output + offset, value, value_length);
+    *written = offset + value_length;
+    return QuicError::None;
+}
+
+public fn decode_integer(ParameterView& parameter, u64&mut value) -> QuicError {
+    i64 consumed = 0;
+    QuicError error = quic::varint::read(parameter.value, parameter.length, value, &mut consumed);
+    if (error != QuicError::None) { return error; }
+    if (consumed != parameter.length) { return QuicError::InvalidParameter; }
+    return QuicError::None;
+}

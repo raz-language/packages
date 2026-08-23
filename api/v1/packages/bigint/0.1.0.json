@@ -1,0 +1,14 @@
+{
+  "archive": "packages/bigint/0.1.0.dpk",
+  "checksum": "003fcc6770ac23aa",
+  "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/bigint/0.1.0.dpk",
+  "metadata": {
+    "description": "Caller-buffered arbitrary-precision unsigned integer arithmetic for Raz."
+  },
+  "name": "bigint",
+  "owners": [
+    "raz-language"
+  ],
+  "version": "0.1.0",
+  "yanked": false
+}

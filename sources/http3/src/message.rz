@@ -1,0 +1,39 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace http3::message;
+
+import http3::error;
+import http3::frame;
+
+public struct MessageState {
+    bool headers_seen;
+    bool data_seen;
+    bool trailers_seen;
+}
+
+public fn state() -> MessageState {
+    return MessageState { headers_seen: false, data_seen: false, trailers_seen: false };
+}
+
+/// Checks the RFC 9114 HEADERS/DATA/trailers ordering for request and response streams.
+public fn accept(MessageState&mut state, u64 frame_type) -> Http3Error {
+    if (frame_type == HEADERS) {
+        if (!state.headers_seen) {
+            state.headers_seen = true;
+            return Http3Error::None;
+        }
+        if (state.trailers_seen) { return Http3Error::UnexpectedFrame; }
+        state.trailers_seen = true;
+        return Http3Error::None;
+    }
+    if (frame_type == DATA) {
+        if (!state.headers_seen || state.trailers_seen) { return Http3Error::UnexpectedFrame; }
+        state.data_seen = true;
+        return Http3Error::None;
+    }
+    if (frame_type == CANCEL_PUSH || frame_type == SETTINGS || frame_type == GOAWAY || frame_type == MAX_PUSH_ID) {
+        return Http3Error::UnexpectedFrame;
+    }
+    return Http3Error::None;
+}

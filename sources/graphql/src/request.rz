@@ -1,0 +1,130 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace graphql::request;
+
+import alloc::string;
+import core::bytes;
+import graphql::document;
+import graphql::error;
+import std::encoding::json;
+import std::encoding::json::document;
+
+public struct GraphqlRequest {
+    BytesView query;
+    BytesView operation_name;
+    BytesView variables_json;
+}
+
+public struct RequestWriter {
+    usize output;
+    i64 capacity;
+    i64 length;
+}
+
+fn load(usize address) -> i64 {
+    unsafe { return (*((address)as u8*const))as i64; }
+}
+
+fn append(RequestWriter&mut writer, i64 byte) -> bool {
+    if (writer.output == 0 || writer.length >= writer.capacity) { return false; }
+    unsafe { *((writer.output + writer.length)as u8*mut) = byte as u8; }
+    writer.length += 1;
+    return true;
+}
+
+fn append_bytes(RequestWriter&mut writer, usize data, i64 length) -> bool {
+    i64 i = 0;
+    while (i < length) {
+        if (!append(writer, load(data + i))) { return false; }
+        i += 1;
+    }
+    return true;
+}
+
+fn hex(i64 value) -> i64 {
+    if (value < 10) { return 48 + value; }
+    return 65 + value - 10;
+}
+
+fn append_string(RequestWriter&mut writer, usize data, i64 length) -> bool {
+    if (!append(writer, 34)) { return false; }
+    i64 i = 0;
+    while (i < length) {
+        i64 byte = load(data + i);
+        if (byte == 34 || byte == 92) {
+            if (!append(writer, 92) || !append(writer, byte)) { return false; }
+        } else if (byte == 8 || byte == 9 || byte == 10 || byte == 12 || byte == 13) {
+            i64 escaped = 98;
+            if (byte == 9) { escaped = 116; }
+            if (byte == 10) { escaped = 110; }
+            if (byte == 12) { escaped = 102; }
+            if (byte == 13) { escaped = 114; }
+            if (!append(writer, 92) || !append(writer, escaped)) { return false; }
+        } else if (byte < 32) {
+            if (!append(writer, 92) || !append(writer, 117) || !append(writer, 48) || !append(writer, 48) ||
+                !append(writer, hex(byte >> 4)) || !append(writer, hex(byte & 15))) { return false; }
+        } else if (!append(writer, byte)) {
+            return false;
+        }
+        i += 1;
+    }
+    return append(writer, 34);
+}
+
+fn variables_object(usize data, i64 length) -> bool {
+    if (data == 0 || length <= 0) { return false; }
+    JsonDocument document = std::encoding::json::document::empty();
+    if (std::encoding::json::document::parse_borrowed(data, length, 64, &mut document) != JsonError::None) {
+        return false;
+    }
+    JsonValueKind kind;
+    return std::encoding::json::document::kind_at(
+        &document,
+        std::encoding::json::document::root_index(&document),
+        &mut kind
+    ) && kind == JsonValueKind::Object;
+}
+
+/// Writes the standard GraphQL-over-JSON request object into caller storage.
+public fn encode_json(
+    GraphqlRequest& request,
+    DocumentLimits& limits,
+    usize output,
+    i64 capacity,
+    i64&mut written,
+) -> GraphqlError {
+    *written = 0;
+    ValidationResult validation;
+    GraphqlError valid = graphql::document::validate(request.query.data, request.query.length, limits, &mut validation);
+    if (valid != GraphqlError::None) { return valid; }
+    if (
+        request.operation_name.length < 0 ||
+        (request.operation_name.length > 0 && request.operation_name.data == 0) ||
+        !variables_object(request.variables_json.data, request.variables_json.length)
+    ) {
+        return GraphqlError::InvalidInput;
+    }
+
+    RequestWriter writer = RequestWriter { output: output, capacity: capacity, length: 0 };
+    u8 query_key[8] = [123, 34, 113, 117, 101, 114, 121, 34];
+    u8 operation_key[17] = [44, 34, 111, 112, 101, 114, 97, 116, 105, 111, 110, 78, 97, 109, 101, 34, 58];
+    u8 variables_key[14] = [44, 34, 118, 97, 114, 105, 97, 98, 108, 101, 115, 34, 58, 0];
+
+    if (!append_bytes(&mut writer, &query_key[0]as usize, 8) || !append(&mut writer, 58) ||
+        !append_string(&mut writer, request.query.data, request.query.length)) {
+        return GraphqlError::OutputFull;
+    }
+    if (request.operation_name.length > 0 &&
+        (!append_bytes(&mut writer, &operation_key[0]as usize, 17) ||
+        !append_string(&mut writer, request.operation_name.data, request.operation_name.length))) {
+        return GraphqlError::OutputFull;
+    }
+    if (!append_bytes(&mut writer, &variables_key[0]as usize, 13) ||
+        !append_bytes(&mut writer, request.variables_json.data, request.variables_json.length) ||
+        !append(&mut writer, 125)) {
+        return GraphqlError::OutputFull;
+    }
+    *written = writer.length;
+    return GraphqlError::None;
+}

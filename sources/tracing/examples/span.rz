@@ -1,0 +1,12 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import tracing::span;
+
+fn main() -> i64 {
+    u8 name[7] = [114, 101, 113, 117, 101, 115, 116];
+    Tracer tracer = tracing::span::create(1);
+    Span span = tracing::span::start_root(&mut tracer, &name[0]as usize, 7, true);
+    if (!tracing::span::finish(&mut span, SpanStatus::Ok)) { return 1; }
+    return 0;
+}

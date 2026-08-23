@@ -1,0 +1,14 @@
+{
+  "archive": "packages/metrics/0.1.0.dpk",
+  "checksum": "ae37b4356c5f87d7",
+  "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/metrics/0.1.0.dpk",
+  "metadata": {
+    "description": "Allocation-free concurrent metrics primitives for Raz."
+  },
+  "name": "metrics",
+  "owners": [
+    "raz-language"
+  ],
+  "version": "0.1.0",
+  "yanked": false
+}

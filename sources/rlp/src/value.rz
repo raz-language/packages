@@ -1,0 +1,14 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace rlp::value;
+
+import core::bytes;
+
+public struct RlpItem {
+    bool is_list;
+    BytesView payload;
+    i64 offset;
+    i64 header_length;
+    i64 encoded_length;
+}

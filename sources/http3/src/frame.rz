@@ -1,0 +1,91 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace http3::frame;
+
+import http3::error;
+import quic::error;
+import quic::varint;
+
+public const u64 DATA = 0;
+public const u64 HEADERS = 1;
+public const u64 CANCEL_PUSH = 3;
+public const u64 SETTINGS = 4;
+public const u64 PUSH_PROMISE = 5;
+public const u64 GOAWAY = 7;
+public const u64 MAX_PUSH_ID = 13;
+
+public struct FrameView {
+    u64 frame_type;
+    usize payload;
+    i64 length;
+    i64 offset;
+    i64 encoded_length;
+}
+
+public struct FrameReader {
+    usize input;
+    i64 length;
+    i64 offset;
+}
+
+fn copy(usize destination, usize source, i64 length) {
+    i64 i = 0;
+    while (i < length) {
+        unsafe { *((destination + i)as u8*mut) = *((source + i)as u8*const); }
+        i += 1;
+    }
+}
+
+public fn reader(usize input, i64 length) -> FrameReader {
+    return FrameReader { input: input, length: length, offset: 0 };
+}
+
+public fn next(FrameReader&mut reader, FrameView&mut output) -> Http3Error {
+    if (reader.offset == reader.length) { return Http3Error::End; }
+    if (reader.input == 0 || reader.offset < 0 || reader.offset > reader.length) { return Http3Error::InvalidInput; }
+    i64 start = reader.offset;
+    u64 frame_type = 0;
+    i64 consumed = 0;
+    QuicError error = quic::varint::read(reader.input + reader.offset, reader.length - reader.offset, &mut frame_type, &mut consumed);
+    if (error != QuicError::None) { return Http3Error::UnexpectedEnd; }
+    reader.offset += consumed;
+    u64 payload_length = 0;
+    error = quic::varint::read(reader.input + reader.offset, reader.length - reader.offset, &mut payload_length, &mut consumed);
+    if (error != QuicError::None) { return Http3Error::UnexpectedEnd; }
+    reader.offset += consumed;
+    if (payload_length > ((reader.length - reader.offset)as u64)) { return Http3Error::UnexpectedEnd; }
+    output.frame_type = frame_type;
+    output.payload = reader.input + reader.offset;
+    output.length = payload_length as i64;
+    output.offset = start;
+    reader.offset += output.length;
+    output.encoded_length = reader.offset - start;
+    return Http3Error::None;
+}
+
+public fn write(
+    u64 frame_type,
+    usize payload,
+    i64 payload_length,
+    usize output,
+    i64 capacity,
+    i64&mut written,
+) -> Http3Error {
+    *written = 0;
+    if (payload_length < 0 || (payload_length > 0 && payload == 0) || output == 0) { return Http3Error::InvalidInput; }
+    i64 type_length = quic::varint::encoded_length(frame_type);
+    i64 size_length = quic::varint::encoded_length(payload_length as u64);
+    if (type_length == 0 || size_length == 0) { return Http3Error::InvalidFrame; }
+    if (capacity < type_length + size_length + payload_length) { return Http3Error::OutputFull; }
+    i64 part = 0;
+    if (quic::varint::write(frame_type, output, capacity, &mut part) != QuicError::None) { return Http3Error::OutputFull; }
+    i64 offset = part;
+    if (quic::varint::write(payload_length as u64, output + offset, capacity - offset, &mut part) != QuicError::None) {
+        return Http3Error::OutputFull;
+    }
+    offset += part;
+    copy(output + offset, payload, payload_length);
+    *written = offset + payload_length;
+    return Http3Error::None;
+}

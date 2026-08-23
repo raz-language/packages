@@ -1,0 +1,14 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace rlp::error;
+
+public enum RlpError {
+    None,
+    End,
+    InvalidInput,
+    UnexpectedEnd,
+    NonCanonical,
+    LengthOverflow,
+    OutputFull,
+}

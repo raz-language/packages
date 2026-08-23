@@ -8,10 +8,10 @@ kind = "static-library"
 entry = "src/lib.rz"
 
 [dependencies]
-alloc = "../../../raz/library/packages/alloc"
-core = "../../../raz/library/packages/core"
+alloc = "../../../raz/library/alloc"
+core = "../../../raz/library/core"
 serde = "../serde"
-std = "../../../raz/library/packages/std"
+std = "../../../raz/library/std"
 
 [profile.debug]
 optimization = 0

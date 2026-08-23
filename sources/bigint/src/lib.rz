@@ -1,0 +1,135 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace bigint;
+
+public struct BigUint {
+    usize limbs;
+    i64 length;
+    i64 capacity;
+}
+
+public enum BigIntError {
+    None,
+    InvalidStorage,
+    OutputFull,
+    Underflow,
+}
+
+public fn version_major() -> i64 { return 0; }
+public fn version_minor() -> i64 { return 1; }
+public fn version_patch() -> i64 { return 0; }
+
+fn get(BigUint& value, i64 index) -> u64 {
+    unsafe { return *((value.limbs + index * 8)as u64*const); }
+}
+
+fn set(BigUint&mut value, i64 index, u64 limb) {
+    unsafe { *((value.limbs + index * 8)as u64*mut) = limb; }
+}
+
+fn trim(BigUint&mut value) {
+    while (value.length > 0 && get(value, value.length - 1) == 0) { value.length -= 1; }
+}
+
+public fn init(usize storage, i64 capacity) -> BigUint {
+    return BigUint { limbs: storage, length: 0, capacity: capacity };
+}
+
+public fn valid(BigUint& value) -> bool {
+    return value.capacity >= 0 && value.length >= 0 && value.length <= value.capacity && (value.capacity == 0 || value.limbs != 0);
+}
+
+public fn zero(BigUint&mut value) {
+    value.length = 0;
+}
+
+public fn from_u64(BigUint&mut value, u64 number) -> BigIntError {
+    if (!valid(value)) { return BigIntError::InvalidStorage; }
+    if (number == 0) { value.length = 0; return BigIntError::None; }
+    if (value.capacity < 1) { return BigIntError::OutputFull; }
+    set(value, 0, number); value.length = 1; return BigIntError::None;
+}
+
+public fn compare(BigUint& left, BigUint& right) -> i64 {
+    if (left.length < right.length) { return -1; }
+    if (left.length > right.length) { return 1; }
+    i64 i = left.length;
+    while (i > 0) {
+        i -= 1;
+        u64 a = get(left, i); u64 b = get(right, i);
+        if (a < b) { return -1; }
+        if (a > b) { return 1; }
+    }
+    return 0;
+}
+
+public fn copy(BigUint& source, BigUint&mut destination) -> BigIntError {
+    if (!valid(source) || !valid(destination)) { return BigIntError::InvalidStorage; }
+    if (destination.capacity < source.length) { return BigIntError::OutputFull; }
+    i64 i = 0; while (i < source.length) { set(destination, i, get(source, i)); i += 1; }
+    destination.length = source.length; return BigIntError::None;
+}
+
+public fn add(BigUint& left, BigUint& right, BigUint&mut output) -> BigIntError {
+    if (!valid(left) || !valid(right) || !valid(output)) { return BigIntError::InvalidStorage; }
+    i64 count = left.length; if (right.length > count) { count = right.length; }
+    if (output.capacity < count + 1) { return BigIntError::OutputFull; }
+    u64 carry = 0; i64 i = 0;
+    while (i < count) {
+        u64 a = 0; u64 b = 0;
+        if (i < left.length) { a = get(left, i); }
+        if (i < right.length) { b = get(right, i); }
+        u64 sum = a + b;
+        u64 carry1 = 0; if (sum < a) { carry1 = 1; }
+        u64 sum2 = sum + carry;
+        u64 carry2 = 0; if (sum2 < sum) { carry2 = 1; }
+        set(output, i, sum2);
+        carry = carry1 | carry2;
+        i += 1;
+    }
+    if (carry != 0) { set(output, count, carry); count += 1; }
+    output.length = count; trim(output); return BigIntError::None;
+}
+
+public fn subtract(BigUint& left, BigUint& right, BigUint&mut output) -> BigIntError {
+    if (!valid(left) || !valid(right) || !valid(output)) { return BigIntError::InvalidStorage; }
+    if (compare(left, right) < 0) { return BigIntError::Underflow; }
+    if (output.capacity < left.length) { return BigIntError::OutputFull; }
+    u64 borrow = 0; i64 i = 0;
+    while (i < left.length) {
+        u64 a = get(left, i); u64 b = 0; if (i < right.length) { b = get(right, i); }
+        u64 t = a - b; u64 borrow1 = 0; if (a < b) { borrow1 = 1; }
+        u64 result = t - borrow; u64 borrow2 = 0; if (t < borrow) { borrow2 = 1; }
+        set(output, i, result); borrow = borrow1 | borrow2; i += 1;
+    }
+    output.length = left.length; trim(output); return BigIntError::None;
+}
+
+public fn multiply_u64(BigUint& value, u64 factor, BigUint&mut output) -> BigIntError {
+    if (!valid(value) || !valid(output)) { return BigIntError::InvalidStorage; }
+    if (factor == 0 || value.length == 0) { output.length = 0; return BigIntError::None; }
+    if (factor == 1) { return copy(value, output); }
+    // Portable 32-bit half-limb multiplication avoids requiring a u128 type.
+    if (output.capacity < value.length + 1) { return BigIntError::OutputFull; }
+    u64 carry = 0; i64 i = 0;
+    while (i < value.length) {
+        u64 limb = get(value, i);
+        u64 a0 = limb & 4294967295; u64 a1 = limb >> 32;
+        u64 b0 = factor & 4294967295; u64 b1 = factor >> 32;
+        u64 p00 = a0 * b0;
+        u64 p01 = a0 * b1;
+        u64 p10 = a1 * b0;
+        u64 p11 = a1 * b1;
+        u64 middle = (p00 >> 32) + (p01 & 4294967295) + (p10 & 4294967295);
+        u64 low = (p00 & 4294967295) | (middle << 32);
+        u64 high = p11 + (p01 >> 32) + (p10 >> 32) + (middle >> 32);
+        u64 with_carry = low + carry;
+        if (with_carry < low) { high += 1; }
+        set(output, i, with_carry);
+        carry = high;
+        i += 1;
+    }
+    if (carry != 0) { set(output, i, carry); i += 1; }
+    output.length = i; return BigIntError::None;
+}

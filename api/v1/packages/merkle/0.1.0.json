@@ -1,0 +1,14 @@
+{
+  "archive": "packages/merkle/0.1.0.dpk",
+  "checksum": "9d3dc0ffa5146c35",
+  "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/merkle/0.1.0.dpk",
+  "metadata": {
+    "description": "Deterministic SHA-256 Merkle trees for Raz."
+  },
+  "name": "merkle",
+  "owners": [
+    "raz-language"
+  ],
+  "version": "0.1.0",
+  "yanked": false
+}

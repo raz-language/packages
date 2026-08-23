@@ -1,0 +1,111 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import http3::error;
+import http3::frame;
+import http3::message;
+import http3::settings;
+import redis::command;
+import redis::error;
+import redis::resp;
+import wasm_runtime::error;
+import wasm_runtime::machine;
+import wasm_runtime::module;
+
+fn equal(usize left, usize right, i64 length) -> bool {
+    i64 i = 0;
+    while (i < length) {
+        unsafe { if (*((left + i)as u8*const) != *((right + i)as u8*const)) { return false; } }
+        i += 1;
+    }
+    return true;
+}
+
+fn test_http3() -> i64 {
+    u8 payload[3] = [114, 97, 122];
+    u8 encoded[32];
+    i64 written = 0;
+    if (http3::frame::write(DATA, &payload[0]as usize, 3, &mut encoded[0]as usize, 32, &mut written) != Http3Error::None ||
+        written != 5) { return 1; }
+    FrameReader reader = http3::frame::reader(&encoded[0]as usize, written);
+    FrameView frame;
+    if (http3::frame::next(&mut reader, &mut frame) != Http3Error::None || frame.frame_type != DATA ||
+        frame.length != 3 || !equal(frame.payload, &payload[0]as usize, 3)) { return 2; }
+    if (http3::settings::write(MAX_FIELD_SECTION_SIZE, 4096, &mut encoded[0]as usize, 32, &mut written) != Http3Error::None) {
+        return 3;
+    }
+    SettingsReader settings = http3::settings::reader(&encoded[0]as usize, written);
+    Setting setting;
+    if (http3::settings::next(&mut settings, &mut setting) != Http3Error::None ||
+        setting.id != MAX_FIELD_SECTION_SIZE || setting.value != 4096) { return 4; }
+    MessageState state = http3::message::state();
+    if (http3::message::accept(&mut state, HEADERS) != Http3Error::None ||
+        http3::message::accept(&mut state, DATA) != Http3Error::None ||
+        http3::message::accept(&mut state, HEADERS) != Http3Error::None ||
+        http3::message::accept(&mut state, DATA) != Http3Error::UnexpectedFrame) { return 5; }
+    return 0;
+}
+
+fn test_redis() -> i64 {
+    u8 response[33] = [
+        37, 50, 13, 10,
+        43, 110, 97, 109, 101, 13, 10,
+        36, 51, 13, 10, 114, 97, 122, 13, 10,
+        43, 99, 111, 117, 110, 116, 13, 10,
+        58, 52, 50, 13, 10,
+    ];
+    ValueView value;
+    if (redis::resp::parse(&response[0]as usize, 33, &mut value) != RespError::None ||
+        value.kind != ValueKind::Map || value.element_count != 2 || value.total_length != 33) { return 1; }
+    AggregateReader items = redis::resp::items(&value);
+    ValueView item;
+    if (redis::resp::next_item(&mut items, &mut item) != RespError::None) { return 2; }
+    if (redis::resp::next_item(&mut items, &mut item) != RespError::None || item.kind != ValueKind::BulkString ||
+        item.length != 3) { return 3; }
+    u8 raz[3] = [114, 97, 122];
+    if (!equal(item.data, &raz[0]as usize, 3)) { return 4; }
+    if (redis::resp::next_item(&mut items, &mut item) != RespError::None) { return 5; }
+    if (redis::resp::next_item(&mut items, &mut item) != RespError::None || item.integer != 42) { return 6; }
+
+    u8 get[3] = [71, 69, 84];
+    u8 key[3] = [107, 101, 121];
+    u8 command[32];
+    CommandWriter writer = redis::command::begin(&mut command[0]as usize, 32, 2);
+    if (redis::command::argument(&mut writer, &get[0]as usize, 3) != RespError::None ||
+        redis::command::argument(&mut writer, &key[0]as usize, 3) != RespError::None) { return 7; }
+    i64 command_length = 0;
+    if (redis::command::finish(&writer, &mut command_length) != RespError::None || command_length != 22) { return 8; }
+    ValueView command_value;
+    if (redis::resp::parse(&command[0]as usize, command_length, &mut command_value) != RespError::None ||
+        command_value.kind != ValueKind::Array || command_value.element_count != 2) { return 9; }
+    return 0;
+}
+
+fn test_wasm_runtime() -> i64 {
+    u8 module_bytes[30] = [
+        0, 97, 115, 109, 1, 0, 0, 0,
+        1, 5, 1, 96, 0, 1, 127,
+        3, 2, 1, 0,
+        10, 9, 1, 7, 0, 65, 40, 65, 2, 106, 11,
+    ];
+    FunctionBodyView body;
+    if (wasm_runtime::module::function_body(&module_bytes[0]as usize, 30, 0, &mut body) != RuntimeError::None ||
+        body.length != 7) { return 1; }
+    u64 locals[8];
+    u64 stack[16];
+    Value result;
+    if (wasm_runtime::machine::execute_body(body.data, body.length, &mut locals[0]as usize, 4,
+            &mut stack[0]as usize, 8, &mut result) != RuntimeError::None ||
+        result.value_type != ValueType::I32 || result.bits != 42) { return 2; }
+    return 0;
+}
+
+fn main() -> i64 {
+    i64 result = test_http3();
+    if (result != 0) { return 10 + result; }
+    result = test_redis();
+    if (result != 0) { return 30 + result; }
+    result = test_wasm_runtime();
+    if (result != 0) { return 60 + result; }
+    return 0;
+}

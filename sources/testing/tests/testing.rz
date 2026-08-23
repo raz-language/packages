@@ -53,3 +53,11 @@ fn main() -> i64 {
     }
     return 0;
 }
+
+fn test_fuzz_mutation() -> i64 {
+    u8 bytes[4] = [1, 2, 3, 4];
+    Mutator mutator = testing::fuzz::create(123);
+    if (!testing::fuzz::mutate(&mut mutator, &mut bytes[0]as usize, 4, 8)) { return 20; }
+    if (testing::fuzz::mutation_count(&mut mutator) != 8) { return 21; }
+    return 0;
+}

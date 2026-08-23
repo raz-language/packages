@@ -1,0 +1,221 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace wasm_runtime::machine;
+
+import wasm_component::error;
+import wasm_component::leb128;
+import wasm_runtime::error;
+import wasm_runtime::leb;
+
+public enum ValueType {
+    I32,
+    I64,
+}
+
+public struct Value {
+    ValueType value_type;
+    u64 bits;
+}
+
+fn load_u8(usize address) -> i64 { unsafe { return (*((address)as u8*const))as i64; } }
+fn load_i64(usize address) -> i64 { unsafe { return *((address)as i64*const); } }
+fn load_u64(usize address) -> u64 { unsafe { return *((address)as u64*const); } }
+fn store_i64(usize address, i64 value) { unsafe { *((address)as i64*mut) = value; } }
+fn store_u64(usize address, u64 value) { unsafe { *((address)as u64*mut) = value; } }
+
+fn kind(ValueType value_type) -> i64 {
+    if (value_type == ValueType::I32) { return 1; }
+    return 2;
+}
+
+fn value_type(i64 value) -> ValueType {
+    if (value == 1) { return ValueType::I32; }
+    return ValueType::I64;
+}
+
+fn set_entry(usize storage, i64 index, ValueType entry_type, u64 bits) {
+    usize entry = storage + index * 16;
+    store_i64(entry, kind(entry_type));
+    store_u64(entry + 8, bits);
+}
+
+fn get_entry(usize storage, i64 index, Value&mut output) {
+    usize entry = storage + index * 16;
+    output.value_type = value_type(load_i64(entry));
+    output.bits = load_u64(entry + 8);
+}
+
+fn push(usize stack, i64 capacity, i64&mut length, ValueType entry_type, u64 bits) -> RuntimeError {
+    if (*length >= capacity) { return RuntimeError::StackOverflow; }
+    set_entry(stack, *length, entry_type, bits);
+    *length += 1;
+    return RuntimeError::None;
+}
+
+fn pop(usize stack, i64&mut length, Value&mut output) -> RuntimeError {
+    if (*length <= 0) { return RuntimeError::StackUnderflow; }
+    *length -= 1;
+    get_entry(stack, *length, output);
+    return RuntimeError::None;
+}
+
+fn binary_i32(i64 opcode, usize stack, i64&mut stack_length) -> RuntimeError {
+    Value right;
+    Value left;
+    if (pop(stack, stack_length, &mut right) != RuntimeError::None || pop(stack, stack_length, &mut left) != RuntimeError::None) {
+        return RuntimeError::StackUnderflow;
+    }
+    if (left.value_type != ValueType::I32 || right.value_type != ValueType::I32) { return RuntimeError::TypeMismatch; }
+    u64 value = 0;
+    if (opcode == 106) { value = left.bits + right.bits; }
+    else if (opcode == 107) { value = left.bits - right.bits; }
+    else if (opcode == 108) { value = left.bits * right.bits; }
+    else if (opcode == 113) { value = left.bits & right.bits; }
+    else if (opcode == 114) { value = left.bits | right.bits; }
+    else { value = left.bits ^ right.bits; }
+    return push(stack, *stack_length + 1, stack_length, ValueType::I32, value & 4294967295);
+}
+
+fn binary_i64(i64 opcode, usize stack, i64&mut stack_length) -> RuntimeError {
+    Value right;
+    Value left;
+    if (pop(stack, stack_length, &mut right) != RuntimeError::None || pop(stack, stack_length, &mut left) != RuntimeError::None) {
+        return RuntimeError::StackUnderflow;
+    }
+    if (left.value_type != ValueType::I64 || right.value_type != ValueType::I64) { return RuntimeError::TypeMismatch; }
+    u64 value = 0;
+    if (opcode == 124) { value = left.bits + right.bits; }
+    else if (opcode == 125) { value = left.bits - right.bits; }
+    else if (opcode == 126) { value = left.bits * right.bits; }
+    else if (opcode == 131) { value = left.bits & right.bits; }
+    else if (opcode == 132) { value = left.bits | right.bits; }
+    else { value = left.bits ^ right.bits; }
+    return push(stack, *stack_length + 1, stack_length, ValueType::I64, value);
+}
+
+/// Executes one parameter-free core Wasm function body using caller-owned local
+/// and operand storage. Each storage entry occupies 16 bytes.
+public fn execute_body(
+    usize body,
+    i64 body_length,
+    usize locals,
+    i64 local_capacity,
+    usize stack,
+    i64 stack_capacity,
+    Value&mut output,
+) -> RuntimeError {
+    if (body == 0 || body_length <= 0 || stack == 0 || stack_capacity <= 0 || local_capacity < 0 ||
+        (local_capacity > 0 && locals == 0)) { return RuntimeError::InvalidInput; }
+    u64 group_count = 0;
+    i64 consumed = 0;
+    if (wasm_component::leb128::read_u32(body, body_length, &mut group_count, &mut consumed) != ComponentError::None) {
+        return RuntimeError::InvalidModule;
+    }
+    i64 cursor = consumed;
+    i64 local_length = 0;
+    i64 group = 0;
+    while (group < (group_count as i64)) {
+        u64 count = 0;
+        if (wasm_component::leb128::read_u32(body + cursor, body_length - cursor, &mut count, &mut consumed) != ComponentError::None) {
+            return RuntimeError::UnexpectedEnd;
+        }
+        cursor += consumed;
+        if (cursor >= body_length || count > ((local_capacity - local_length)as u64)) { return RuntimeError::LocalOutOfRange; }
+        i64 encoded_type = load_u8(body + cursor);
+        cursor += 1;
+        ValueType local_type = ValueType::I32;
+        if (encoded_type == 126) { local_type = ValueType::I64; }
+        else if (encoded_type != 127) { return RuntimeError::UnsupportedValueType; }
+        i64 i = 0;
+        while (i < (count as i64)) {
+            set_entry(locals, local_length, local_type, 0);
+            local_length += 1;
+            i += 1;
+        }
+        group += 1;
+    }
+
+    i64 stack_length = 0;
+    while (cursor < body_length) {
+        i64 opcode = load_u8(body + cursor);
+        cursor += 1;
+        if (opcode == 11) {
+            if (cursor != body_length || stack_length != 1) { return RuntimeError::InvalidModule; }
+            get_entry(stack, 0, output);
+            return RuntimeError::None;
+        }
+        if (opcode == 0) { return RuntimeError::Trap; }
+        if (opcode == 1) { continue; }
+        if (opcode == 26) {
+            Value dropped;
+            RuntimeError drop_error = pop(stack, &mut stack_length, &mut dropped);
+            if (drop_error != RuntimeError::None) { return drop_error; }
+            continue;
+        }
+        if (opcode == 32 || opcode == 33 || opcode == 34) {
+            u64 index = 0;
+            if (wasm_component::leb128::read_u32(body + cursor, body_length - cursor, &mut index, &mut consumed) != ComponentError::None) {
+                return RuntimeError::UnexpectedEnd;
+            }
+            cursor += consumed;
+            if (index >= (local_length as u64)) { return RuntimeError::LocalOutOfRange; }
+            Value local;
+            if (opcode == 32) {
+                get_entry(locals, index as i64, &mut local);
+                RuntimeError push_error = push(stack, stack_capacity, &mut stack_length, local.value_type, local.bits);
+                if (push_error != RuntimeError::None) { return push_error; }
+            } else {
+                if (stack_length <= 0) { return RuntimeError::StackUnderflow; }
+                get_entry(stack, stack_length - 1, &mut local);
+                i64 declared_kind = load_i64(locals + (index as i64) * 16);
+                if (declared_kind != kind(local.value_type)) { return RuntimeError::TypeMismatch; }
+                set_entry(locals, index as i64, local.value_type, local.bits);
+                if (opcode == 33) { stack_length -= 1; }
+            }
+            continue;
+        }
+        if (opcode == 65 || opcode == 66) {
+            i64 immediate = 0;
+            RuntimeError immediate_error = RuntimeError::None;
+            if (opcode == 65) { immediate_error = wasm_runtime::leb::read_i32(body + cursor, body_length - cursor, &mut immediate, &mut consumed); }
+            else { immediate_error = wasm_runtime::leb::read_i64(body + cursor, body_length - cursor, &mut immediate, &mut consumed); }
+            if (immediate_error != RuntimeError::None) { return immediate_error; }
+            cursor += consumed;
+            ValueType immediate_type = ValueType::I32;
+            u64 bits = (immediate as u64) & 4294967295;
+            if (opcode == 66) { immediate_type = ValueType::I64; bits = immediate as u64; }
+            RuntimeError push_error = push(stack, stack_capacity, &mut stack_length, immediate_type, bits);
+            if (push_error != RuntimeError::None) { return push_error; }
+            continue;
+        }
+        if (opcode == 69 || opcode == 80) {
+            Value operand;
+            RuntimeError pop_error = pop(stack, &mut stack_length, &mut operand);
+            if (pop_error != RuntimeError::None) { return pop_error; }
+            if ((opcode == 69 && operand.value_type != ValueType::I32) ||
+                (opcode == 80 && operand.value_type != ValueType::I64)) { return RuntimeError::TypeMismatch; }
+            u64 result = 0;
+            if (operand.bits == 0) { result = 1; }
+            RuntimeError push_error = push(stack, stack_capacity, &mut stack_length, ValueType::I32, result);
+            if (push_error != RuntimeError::None) { return push_error; }
+            continue;
+        }
+        if (opcode == 106 || opcode == 107 || opcode == 108 || opcode == 113 || opcode == 114 || opcode == 115) {
+            if (stack_length < 2) { return RuntimeError::StackUnderflow; }
+            i64 capacity = stack_capacity;
+            RuntimeError binary_error = binary_i32(opcode, stack, &mut stack_length);
+            if (binary_error != RuntimeError::None) { return binary_error; }
+            if (stack_length > capacity) { return RuntimeError::StackOverflow; }
+            continue;
+        }
+        if (opcode == 124 || opcode == 125 || opcode == 126 || opcode == 131 || opcode == 132 || opcode == 133) {
+            if (stack_length < 2) { return RuntimeError::StackUnderflow; }
+            RuntimeError binary_error = binary_i64(opcode, stack, &mut stack_length);
+            if (binary_error != RuntimeError::None) { return binary_error; }
+            continue;
+        }
+        return RuntimeError::UnsupportedOpcode;
+    }
+    return RuntimeError::UnexpectedEnd;
+}

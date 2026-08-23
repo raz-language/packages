@@ -1,0 +1,22 @@
+{
+  "name": "ssz",
+  "owners": [
+    "raz-language"
+  ],
+  "versions": [
+    {
+      "archive": "packages/ssz/0.1.0.dpk",
+      "checksum": "b55820d46c89fa37",
+      "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/ssz/0.1.0.dpk",
+      "metadata": {
+        "description": "SimpleSerialize primitives and tree hashing for Raz."
+      },
+      "name": "ssz",
+      "owners": [
+        "raz-language"
+      ],
+      "version": "0.1.0",
+      "yanked": false
+    }
+  ]
+}

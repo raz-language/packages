@@ -1,0 +1,22 @@
+{
+  "name": "bech32",
+  "owners": [
+    "raz-language"
+  ],
+  "versions": [
+    {
+      "archive": "packages/bech32/0.1.0.dpk",
+      "checksum": "6ddce18137d5b393",
+      "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/bech32/0.1.0.dpk",
+      "metadata": {
+        "description": "Strict BIP-173 Bech32 and BIP-350 Bech32m codecs for Raz."
+      },
+      "name": "bech32",
+      "owners": [
+        "raz-language"
+      ],
+      "version": "0.1.0",
+      "yanked": false
+    }
+  ]
+}

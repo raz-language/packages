@@ -1,0 +1,16 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace zstd::error;
+
+public enum ZstdError {
+    None,
+    InvalidInput,
+    InvalidFrame,
+    ReservedBit,
+    UnexpectedEnd,
+    OutputFull,
+    UnsupportedCompressedBlock,
+    UnsupportedDictionary,
+    ContentSizeMismatch,
+}

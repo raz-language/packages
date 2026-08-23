@@ -1,0 +1,13 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace quic;
+
+public import quic::error;
+public import quic::varint;
+public import quic::packet;
+public import quic::transport;
+
+public fn version_major() -> i64 { return 0; }
+public fn version_minor() -> i64 { return 1; }
+public fn version_patch() -> i64 { return 0; }

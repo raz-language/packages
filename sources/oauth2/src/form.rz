@@ -1,0 +1,109 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace oauth2::form;
+
+import oauth2::error;
+
+public struct FormWriter {
+    usize output;
+    i64 capacity;
+    i64 length;
+    i64 fields;
+    OAuth2Error error;
+}
+
+fn load(usize address) -> i64 {
+    unsafe { return (*((address)as u8*const))as i64; }
+}
+
+fn store(usize address, i64 value) {
+    unsafe { *((address)as u8*mut) = value as u8; }
+}
+
+public fn create(usize output, i64 capacity) -> FormWriter {
+    return FormWriter {
+        output: output,
+        capacity: capacity,
+        length: 0,
+        fields: 0,
+        error: OAuth2Error::None,
+    };
+}
+
+fn append(FormWriter&mut writer, i64 byte) -> bool {
+    if (writer.output == 0 || writer.length >= writer.capacity) { return false; }
+    store(writer.output + writer.length, byte);
+    writer.length += 1;
+    return true;
+}
+
+fn unreserved(i64 byte) -> bool {
+    return (byte >= 65 && byte <= 90) ||
+        (byte >= 97 && byte <= 122) ||
+        (byte >= 48 && byte <= 57) ||
+        byte == 45 || byte == 46 || byte == 95 || byte == 126;
+}
+
+fn hex(i64 value) -> i64 {
+    if (value < 10) { return 48 + value; }
+    return 65 + value - 10;
+}
+
+fn append_encoded(FormWriter&mut writer, usize data, i64 length) -> bool {
+    i64 i = 0;
+
+    while (i < length) {
+        i64 byte = load(data + i);
+
+        if (unreserved(byte)) {
+            if (!append(writer, byte)) { return false; }
+        } else if (byte == 32) {
+            if (!append(writer, 43)) { return false; }
+        } else {
+            if (!append(writer, 37) || !append(writer, hex(byte >> 4)) || !append(writer, hex(byte & 15))) {
+                return false;
+            }
+        }
+        i += 1;
+    }
+    return true;
+}
+
+/// Adds one application/x-www-form-urlencoded field transactionally.
+public fn field(
+    FormWriter&mut writer,
+    usize name,
+    i64 name_length,
+    usize value,
+    i64 value_length,
+) -> OAuth2Error {
+    if (writer.error != OAuth2Error::None) { return writer.error; }
+    if (
+        name_length <= 0 || value_length < 0 || name == 0 ||
+        (value_length > 0 && value == 0)
+    ) {
+        writer.error = OAuth2Error::InvalidInput;
+        return writer.error;
+    }
+
+    i64 mark = writer.length;
+    i64 fields = writer.fields;
+
+    if (
+        (writer.fields > 0 && !append(writer, 38)) ||
+        !append_encoded(writer, name, name_length) ||
+        !append(writer, 61) ||
+        !append_encoded(writer, value, value_length)
+    ) {
+        writer.length = mark;
+        writer.fields = fields;
+        writer.error = OAuth2Error::OutputFull;
+        return writer.error;
+    }
+    writer.fields += 1;
+    return OAuth2Error::None;
+}
+
+public fn written(FormWriter& writer) -> i64 { return writer.length; }
+public fn error(FormWriter& writer) -> OAuth2Error { return writer.error; }

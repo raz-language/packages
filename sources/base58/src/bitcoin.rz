@@ -1,0 +1,251 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace base58::bitcoin;
+
+public enum Base58Error {
+    None,
+    InvalidInput,
+    InvalidByte,
+    OutputFull,
+}
+
+fn load(usize address) -> i64 {
+    unsafe {
+        return (*((address)as u8*const))as i64;
+    }
+}
+
+fn store(usize address, i64 value) {
+    unsafe {
+        *((address)as u8*mut) = value as u8;
+    }
+}
+
+fn alphabet(i64 value) -> i64 {
+    if (value < 9) {
+        return 49 + value;
+    }
+    if (value < 17) {
+        return 65 + value - 9;
+    }
+    if (value < 22) {
+        return 74 + value - 17;
+    }
+    if (value < 33) {
+        return 80 + value - 22;
+    }
+    if (value < 44) {
+        return 97 + value - 33;
+    }
+    return 109 + value - 44;
+}
+
+fn digit(i64 byte) -> i64 {
+    if (byte >= 49 && byte <= 57) {
+        return byte - 49;
+    }
+    if (byte >= 65 && byte <= 72) {
+        return byte - 65 + 9;
+    }
+    if (byte >= 74 && byte <= 78) {
+        return byte - 74 + 17;
+    }
+    if (byte >= 80 && byte <= 90) {
+        return byte - 80 + 22;
+    }
+    if (byte >= 97 && byte <= 107) {
+        return byte - 97 + 33;
+    }
+    if (byte >= 109 && byte <= 122) {
+        return byte - 109 + 44;
+    }
+    return -1;
+}
+
+/// Conservative output capacity for encoding `length` bytes.
+public fn encoded_capacity(i64 length) -> i64 {
+    if (length < 0 || length > 6148914691236517204) {
+        return -1;
+    }
+    if (length == 0) {
+        return 0;
+    }
+    return length + (length + 1) / 2 + 1;
+}
+
+/// Conservative output capacity for decoding `length` Base58 digits.
+public fn decoded_capacity(i64 length) -> i64 {
+    if (length < 0) {
+        return -1;
+    }
+    return length;
+}
+
+/// Encodes with the Bitcoin Base58 alphabet. `output` doubles as bounded scratch.
+public fn encode(usize input, i64 length, usize output, i64 capacity, i64&mut written) -> Base58Error {
+    *written = 0;
+    if (
+        length < 0 ||
+        capacity < 0 ||
+        (length > 0 && input == 0) ||
+        (capacity > 0 && output == 0)
+    ) {
+        return Base58Error::InvalidInput;
+    }
+    if (length == 0) {
+        return Base58Error::None;
+    }
+
+    i64 leading = 0;
+
+    while (leading < length && load(input + leading) == 0) {
+        leading += 1;
+    }
+
+    i64 digits = 0;
+    i64 source = leading;
+
+    while (source < length) {
+        i64 carry = load(input + source);
+        i64 i = 0;
+
+        while (i < digits) {
+            i64 value = load(output + i) * 256 + carry;
+
+            store(output + i, value % 58);
+            carry = value / 58;
+            i += 1;
+        }
+        while (carry > 0) {
+            if (digits >= capacity) {
+                return Base58Error::OutputFull;
+            }
+            store(output + digits, carry % 58);
+            carry /= 58;
+            digits += 1;
+        }
+        source += 1;
+    }
+
+    i64 required = leading + digits;
+
+    if (required > capacity) {
+        return Base58Error::OutputFull;
+    }
+
+    i64 left = 0;
+    i64 right = digits - 1;
+
+    while (left < right) {
+        i64 temporary = load(output + left);
+
+        store(output + left, load(output + right));
+        store(output + right, temporary);
+        left += 1;
+        right -= 1;
+    }
+
+    i64 i = 0;
+
+    while (i < digits) {
+        store(output + i, alphabet(load(output + i)));
+        i += 1;
+    }
+    i = digits;
+    while (i > 0) {
+        i -= 1;
+        store(output + leading + i, load(output + i));
+    }
+    i = 0;
+    while (i < leading) {
+        store(output + i, 49);
+        i += 1;
+    }
+    *written = required;
+    return Base58Error::None;
+}
+
+/// Decodes strict Bitcoin Base58. `output` doubles as bounded scratch.
+public fn decode(usize input, i64 length, usize output, i64 capacity, i64&mut written) -> Base58Error {
+    *written = 0;
+    if (
+        length < 0 ||
+        capacity < 0 ||
+        (length > 0 && input == 0) ||
+        (capacity > 0 && output == 0)
+    ) {
+        return Base58Error::InvalidInput;
+    }
+    if (length == 0) {
+        return Base58Error::None;
+    }
+
+    i64 leading = 0;
+
+    while (leading < length && load(input + leading) == 49) {
+        leading += 1;
+    }
+
+    i64 bytes = 0;
+    i64 source = leading;
+
+    while (source < length) {
+        i64 carry = digit(load(input + source));
+
+        if (carry < 0) {
+            return Base58Error::InvalidByte;
+        }
+
+        i64 i = 0;
+
+        while (i < bytes) {
+            i64 value = load(output + i) * 58 + carry;
+
+            store(output + i, value & 255);
+            carry = value >> 8;
+            i += 1;
+        }
+        while (carry > 0) {
+            if (bytes >= capacity) {
+                return Base58Error::OutputFull;
+            }
+            store(output + bytes, carry & 255);
+            carry >>= 8;
+            bytes += 1;
+        }
+        source += 1;
+    }
+
+    i64 required = leading + bytes;
+
+    if (required > capacity) {
+        return Base58Error::OutputFull;
+    }
+
+    i64 left = 0;
+    i64 right = bytes - 1;
+
+    while (left < right) {
+        i64 temporary = load(output + left);
+
+        store(output + left, load(output + right));
+        store(output + right, temporary);
+        left += 1;
+        right -= 1;
+    }
+
+    i64 i = bytes;
+
+    while (i > 0) {
+        i -= 1;
+        store(output + leading + i, load(output + i));
+    }
+    i = 0;
+    while (i < leading) {
+        store(output + i, 0);
+        i += 1;
+    }
+    *written = required;
+    return Base58Error::None;
+}

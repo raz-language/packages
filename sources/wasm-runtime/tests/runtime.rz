@@ -1,0 +1,12 @@
+import wasm_runtime::error;
+import wasm_runtime::machine;
+
+fn main() -> i64 {
+    u8 body[7] = [0, 65, 40, 65, 2, 106, 11];
+    u64 locals[8];
+    u64 stack[16];
+    Value result;
+    if (wasm_runtime::machine::execute_body(&body[0]as usize, 7, &mut locals[0]as usize, 4,
+            &mut stack[0]as usize, 8, &mut result) != RuntimeError::None || result.bits != 42) { return 1; }
+    return 0;
+}

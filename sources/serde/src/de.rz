@@ -100,6 +100,12 @@ public fn decode<T: Deserialize>(T&mut value, dyn Deserializer deserializer) -> 
     return value.deserialize(deserializer);
 }
 
+impl Deserialize for bool {
+    fn deserialize(bool&mut self, dyn Deserializer deserializer) -> SerdeError {
+        return deserializer.read_bool(self);
+    }
+}
+
 impl Deserialize for i64 {
     fn deserialize(i64&mut self, dyn Deserializer deserializer) -> SerdeError {
         return deserializer.read_i64(self);

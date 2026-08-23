@@ -1,0 +1,14 @@
+{
+  "archive": "packages/testing/0.2.0.dpk",
+  "checksum": "d9a063e748c023de",
+  "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/testing/0.2.0.dpk",
+  "metadata": {
+    "description": "Reusable assertions, deterministic property generators, shrinking, and benchmark statistics for Raz."
+  },
+  "name": "testing",
+  "owners": [
+    "raz-language"
+  ],
+  "version": "0.2.0",
+  "yanked": false
+}

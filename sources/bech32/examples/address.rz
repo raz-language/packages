@@ -1,0 +1,25 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import bech32::codec;
+
+fn main() -> i64 {
+    u8 hrp[2] = [98, 99];
+    u8 words[1] = [0];
+    u8 output[16];
+    i64 written = 0;
+
+    if (bech32::codec::encode(
+            &hrp[0]as usize,
+            2,
+            &words[0]as usize,
+            1,
+            Bech32Variant::Bech32,
+            &mut output[0]as usize,
+            16,
+            &mut written
+    ) != Bech32Error::None) {
+        return 1;
+    }
+    return 0;
+}

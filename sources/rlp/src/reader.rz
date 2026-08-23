@@ -1,0 +1,155 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace rlp::reader;
+
+import core::bytes;
+import rlp::error;
+import rlp::value;
+
+public struct RlpReader {
+    BytesView source;
+    i64 cursor;
+}
+
+fn load(usize address) -> i64 {
+    unsafe {
+        return (*((address)as u8*const))as i64;
+    }
+}
+
+public fn create(usize data, i64 length) -> RlpReader {
+    return RlpReader {
+        source: BytesView {
+            data: data,
+            length: length
+        },
+        cursor: 0,
+    };
+}
+
+public fn position(RlpReader& reader) -> i64 {
+    return reader.cursor;
+}
+
+public fn remaining(RlpReader& reader) -> i64 {
+    if (reader.cursor < 0 || reader.cursor > reader.source.length) {
+        return 0;
+    }
+    return reader.source.length - reader.cursor;
+}
+
+fn read_long_length(usize input, i64 width, i64&mut output) -> RlpError {
+    if (width < 1 || width > 8) {
+        return RlpError::LengthOverflow;
+    }
+    if (load(input) == 0) {
+        return RlpError::NonCanonical;
+    }
+
+    u64 value = 0;
+    i64 i = 0;
+
+    while (i < width) {
+        value = (value << 8) | (load(input + i)as u64);
+        i += 1;
+    }
+    if (value > 9223372036854775807) {
+        return RlpError::LengthOverflow;
+    }
+    *output = value as i64;
+    return RlpError::None;
+}
+
+public fn next(RlpReader&mut reader, RlpItem&mut output) -> RlpError {
+    if (
+        reader.source.length < 0 ||
+        (reader.source.length > 0 && reader.source.data == 0) ||
+        reader.cursor < 0 ||
+        reader.cursor > reader.source.length
+    ) {
+        return RlpError::InvalidInput;
+    }
+    if (reader.cursor == reader.source.length) {
+        return RlpError::End;
+    }
+
+    i64 start = reader.cursor;
+    i64 first = load(reader.source.data + start);
+    bool is_list = false;
+    i64 header = 0;
+    i64 payload_length = 0;
+
+    if (first <= 0x7f) {
+        header = 0;
+        payload_length = 1;
+    } else if (first <= 0xb7) {
+        header = 1;
+        payload_length = first - 0x80;
+    } else if (first <= 0xbf) {
+        i64 width = first - 0xb7;
+
+        if (1 + width > remaining(reader)) {
+            return RlpError::UnexpectedEnd;
+        }
+        RlpError length_error = read_long_length(reader.source.data + start + 1, width, &mut payload_length);
+
+        if (length_error != RlpError::None) {
+            return length_error;
+        }
+        if (payload_length < 56) {
+            return RlpError::NonCanonical;
+        }
+        header = 1 + width;
+    } else if (first <= 0xf7) {
+        is_list = true;
+        header = 1;
+        payload_length = first - 0xc0;
+    } else {
+        is_list = true;
+        i64 width = first - 0xf7;
+
+        if (1 + width > remaining(reader)) {
+            return RlpError::UnexpectedEnd;
+        }
+        RlpError length_error = read_long_length(reader.source.data + start + 1, width, &mut payload_length);
+
+        if (length_error != RlpError::None) {
+            return length_error;
+        }
+        if (payload_length < 56) {
+            return RlpError::NonCanonical;
+        }
+        header = 1 + width;
+    }
+
+    if (payload_length > remaining(reader) - header) {
+        return RlpError::UnexpectedEnd;
+    }
+    if (!is_list && header == 1 && payload_length == 1 && load(reader.source.data + start + 1) < 0x80) {
+        return RlpError::NonCanonical;
+    }
+
+    i64 encoded = header + payload_length;
+
+    *output = RlpItem {
+        is_list: is_list,
+        payload: BytesView {
+            data: reader.source.data + start + header,
+            length: payload_length
+        },
+        offset: start,
+        header_length: header,
+        encoded_length: encoded,
+    };
+    reader.cursor += encoded;
+    return RlpError::None;
+}
+
+/// Creates a bounded reader over a list payload.
+public fn enter(RlpItem& item) -> RlpReader {
+    if (!item.is_list) {
+        return create(0, 0);
+    }
+    return create(item.payload.data, item.payload.length);
+}

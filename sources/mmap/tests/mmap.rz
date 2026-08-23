@@ -1,0 +1,14 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import mmap::mapping;
+
+fn main() -> i64 {
+    Mapping mapping = mmap::mapping::empty();
+    if (mmap::mapping::anonymous(4096, Protection::ReadWrite, &mut mapping) != MapError::None) { return 1; }
+    u8 input[4] = [1, 2, 3, 4];
+    u8 output[4];
+    if (mmap::mapping::write(&mut mapping, 16, &input[0]as usize, 4) != MapError::None) { return 2; }
+    if (mmap::mapping::read(&mapping, 16, &mut output[0]as usize, 4) != MapError::None || output[3] != 4) { return 3; }
+    return 0;
+}

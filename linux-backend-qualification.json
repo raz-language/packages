@@ -1,0 +1,1152 @@
+[
+  {
+    "package": "archive",
+    "forge": {
+      "package": "archive",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 14.846,
+      "executable": "/tmp/raz-archive-forge-b_o_etr_/target/release/smoke-archive",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "archive",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 9.232,
+      "executable": "/tmp/raz-archive-llvm-5zh99cpg/target/release/smoke-archive",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "base58",
+    "forge": {
+      "package": "base58",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 4.225,
+      "executable": "/tmp/raz-base58-forge-pr44w42a/target/release/smoke-base58",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "base58",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.27,
+      "executable": "/tmp/raz-base58-llvm-0_tjm57u/target/release/smoke-base58",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "bech32",
+    "forge": {
+      "package": "bech32",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.163,
+      "executable": "/tmp/raz-bech32-forge-w4ubercs/target/release/smoke-bech32",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "bech32",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 4.455,
+      "executable": "/tmp/raz-bech32-llvm-sngmuiu8/target/release/smoke-bech32",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "bigint",
+    "forge": {
+      "package": "bigint",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 4.07,
+      "executable": "/tmp/raz-bigint-forge-gpjl58e8/target/release/smoke-bigint",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "bigint",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 4.509,
+      "executable": "/tmp/raz-bigint-llvm-1a27qh0_/target/release/smoke-bigint",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "cbor",
+    "forge": {
+      "package": "cbor",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 2.941,
+      "executable": "/tmp/raz-cbor-forge-yo_mq2sz/target/release/smoke-cbor",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "cbor",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 3.297,
+      "executable": "/tmp/raz-cbor-llvm-ole37bri/target/release/smoke-cbor",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "compression",
+    "forge": {
+      "package": "compression",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 14.683,
+      "executable": "/tmp/raz-compression-forge-gsuyiwtj/target/release/smoke-compression",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "compression",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 11.46,
+      "executable": "/tmp/raz-compression-llvm-5t1zwf6y/target/release/smoke-compression",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "crypto",
+    "forge": {
+      "package": "crypto",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 14.273,
+      "executable": "/tmp/raz-crypto-forge-vq5rhhhv/target/release/smoke-crypto",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "crypto",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 15.66,
+      "executable": "/tmp/raz-crypto-llvm-kbsdk67a/target/release/smoke-crypto",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "csv",
+    "forge": {
+      "package": "csv",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 3.138,
+      "executable": "/tmp/raz-csv-forge-6jiapeo0/target/release/smoke-csv",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "csv",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 3.268,
+      "executable": "/tmp/raz-csv-llvm-5z2wtv09/target/release/smoke-csv",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "datetime",
+    "forge": {
+      "package": "datetime",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 2.018,
+      "executable": "/tmp/raz-datetime-forge-xo8lbxmk/target/release/smoke-datetime",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "datetime",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 3.801,
+      "executable": "/tmp/raz-datetime-llvm-3ajzv5g7/target/release/smoke-datetime",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "decimal",
+    "forge": {
+      "package": "decimal",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.336,
+      "executable": "/tmp/raz-decimal-forge-xnvqpw9p/target/release/smoke-decimal",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "decimal",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 0.841,
+      "executable": "/tmp/raz-decimal-llvm-wes1vp59/target/release/smoke-decimal",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "dns",
+    "forge": {
+      "package": "dns",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 2.2,
+      "executable": "/tmp/raz-dns-forge-7t4y1919/target/release/smoke-dns",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "dns",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.146,
+      "executable": "/tmp/raz-dns-llvm-oih1omfq/target/release/smoke-dns",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "encoding",
+    "forge": {
+      "package": "encoding",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 20.118,
+      "executable": "/tmp/raz-encoding-forge-8z2y0x9m/target/release/smoke-encoding",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "encoding",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 13.698,
+      "executable": "/tmp/raz-encoding-llvm-dro6csx1/target/release/smoke-encoding",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "graphql",
+    "forge": {
+      "package": "graphql",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 24.49,
+      "executable": "/tmp/raz-graphql-forge-6i8l4noo/target/release/smoke-graphql",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "graphql",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 24.513,
+      "executable": "/tmp/raz-graphql-llvm-m9my9a3e/target/release/smoke-graphql",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "http-router",
+    "forge": {
+      "package": "http-router",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 21.103,
+      "executable": "/tmp/raz-http-router-forge-7w9qkiax/target/release/smoke-http-router",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "http-router",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 16.179,
+      "executable": "/tmp/raz-http-router-llvm-luqxiobq/target/release/smoke-http-router",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "http3",
+    "forge": {
+      "package": "http3",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 2.047,
+      "executable": "/tmp/raz-http3-forge-hpd36e41/target/release/smoke-http3",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "http3",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 2.436,
+      "executable": "/tmp/raz-http3-llvm-0n63gkds/target/release/smoke-http3",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "json",
+    "forge": {
+      "package": "json",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 13.811,
+      "executable": "/tmp/raz-json-forge-tc7yzmwc/target/release/smoke-json",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "json",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 17.254,
+      "executable": "/tmp/raz-json-llvm-xtzvhbot/target/release/smoke-json",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "jwt",
+    "forge": {
+      "package": "jwt",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 20.561,
+      "executable": "/tmp/raz-jwt-forge-logcua21/target/release/smoke-jwt",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "jwt",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 23.294,
+      "executable": "/tmp/raz-jwt-llvm-exsxr82g/target/release/smoke-jwt",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "merkle",
+    "forge": {
+      "package": "merkle",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 19.254,
+      "executable": "/tmp/raz-merkle-forge-oudh3afw/target/release/smoke-merkle",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "merkle",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 21.002,
+      "executable": "/tmp/raz-merkle-llvm-hj6b2hdg/target/release/smoke-merkle",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "metrics",
+    "forge": {
+      "package": "metrics",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 3.342,
+      "executable": "/tmp/raz-metrics-forge-b3a9dn1w/target/release/smoke-metrics",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "metrics",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 3.377,
+      "executable": "/tmp/raz-metrics-llvm-qh7bikgc/target/release/smoke-metrics",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "mmap",
+    "forge": {
+      "package": "mmap",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 17.133,
+      "executable": "/tmp/raz-mmap-forge-f2oftf5o/target/release/smoke-mmap",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "mmap",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 16.08,
+      "executable": "/tmp/raz-mmap-llvm-qzfu56n_/target/release/smoke-mmap",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "msgpack",
+    "forge": {
+      "package": "msgpack",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.415,
+      "executable": "/tmp/raz-msgpack-forge-8mvqrrgk/target/release/smoke-msgpack",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "msgpack",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.593,
+      "executable": "/tmp/raz-msgpack-llvm-c_qcmbxy/target/release/smoke-msgpack",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "multipart",
+    "forge": {
+      "package": "multipart",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.005,
+      "executable": "/tmp/raz-multipart-forge-etf42nw9/target/release/smoke-multipart",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "multipart",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 2.059,
+      "executable": "/tmp/raz-multipart-llvm-bdijost1/target/release/smoke-multipart",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "oauth2",
+    "forge": {
+      "package": "oauth2",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 8.442,
+      "executable": "/tmp/raz-oauth2-forge-66winnla/target/release/smoke-oauth2",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "oauth2",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 8.664,
+      "executable": "/tmp/raz-oauth2-llvm-uau_xamh/target/release/smoke-oauth2",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "postgres",
+    "forge": {
+      "package": "postgres",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 8.709,
+      "executable": "/tmp/raz-postgres-forge-s3se86_1/target/release/smoke-postgres",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "postgres",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 8.671,
+      "executable": "/tmp/raz-postgres-llvm-h1f9pqg6/target/release/smoke-postgres",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "protobuf",
+    "forge": {
+      "package": "protobuf",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.821,
+      "executable": "/tmp/raz-protobuf-forge-m2xvqgj2/target/release/smoke-protobuf",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "protobuf",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 3.436,
+      "executable": "/tmp/raz-protobuf-llvm-lvy2sxvv/target/release/smoke-protobuf",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "quic",
+    "forge": {
+      "package": "quic",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.122,
+      "executable": "/tmp/raz-quic-forge-yx7e7t_u/target/release/smoke-quic",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "quic",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.599,
+      "executable": "/tmp/raz-quic-llvm-f2tx41ch/target/release/smoke-quic",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "redis",
+    "forge": {
+      "package": "redis",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.843,
+      "executable": "/tmp/raz-redis-forge-gpfkrply/target/release/smoke-redis",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "redis",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 2.197,
+      "executable": "/tmp/raz-redis-llvm-mltot52z/target/release/smoke-redis",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "regex",
+    "forge": {
+      "package": "regex",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 2.613,
+      "executable": "/tmp/raz-regex-forge-yw8og5fd/target/release/smoke-regex",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "regex",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 3.503,
+      "executable": "/tmp/raz-regex-llvm-bm5c2aua/target/release/smoke-regex",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "rlp",
+    "forge": {
+      "package": "rlp",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.335,
+      "executable": "/tmp/raz-rlp-forge-e6y8g226/target/release/smoke-rlp",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "rlp",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.112,
+      "executable": "/tmp/raz-rlp-llvm-7vgsl325/target/release/smoke-rlp",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "rpc",
+    "forge": {
+      "package": "rpc",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 8.41,
+      "executable": "/tmp/raz-rpc-forge-zw4m7a84/target/release/smoke-rpc",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "rpc",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 8.508,
+      "executable": "/tmp/raz-rpc-llvm-8bthk6p1/target/release/smoke-rpc",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "secp256k1",
+    "forge": {
+      "package": "secp256k1",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.63,
+      "executable": "/tmp/raz-secp256k1-forge-se2rrmya/target/release/smoke-secp256k1",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "secp256k1",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.472,
+      "executable": "/tmp/raz-secp256k1-llvm-rgkfey2g/target/release/smoke-secp256k1",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "semver",
+    "forge": {
+      "package": "semver",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.757,
+      "executable": "/tmp/raz-semver-forge-idqxc1dn/target/release/smoke-semver",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "semver",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.471,
+      "executable": "/tmp/raz-semver-llvm-33036igc/target/release/smoke-semver",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "serde",
+    "forge": {
+      "package": "serde",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.659,
+      "executable": "/tmp/raz-serde-forge-kwpsf8la/target/release/smoke-serde",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "serde",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 3.457,
+      "executable": "/tmp/raz-serde-llvm-e_6isloq/target/release/smoke-serde",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "sqlite",
+    "forge": {
+      "package": "sqlite",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.85,
+      "executable": "/tmp/raz-sqlite-forge-7sjxfr6f/target/release/smoke-sqlite",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "sqlite",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 2.805,
+      "executable": "/tmp/raz-sqlite-llvm-900qsq66/target/release/smoke-sqlite",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "ssz",
+    "forge": {
+      "package": "ssz",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 15.912,
+      "executable": "/tmp/raz-ssz-forge-vjlmwtdi/target/release/smoke-ssz",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "ssz",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 20.688,
+      "executable": "/tmp/raz-ssz-llvm-a3ep67wm/target/release/smoke-ssz",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "testing",
+    "forge": {
+      "package": "testing",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 2.294,
+      "executable": "/tmp/raz-testing-forge-pli96fx7/target/release/smoke-testing",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "testing",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 2.764,
+      "executable": "/tmp/raz-testing-llvm-ef6md99_/target/release/smoke-testing",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "toml",
+    "forge": {
+      "package": "toml",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 2.642,
+      "executable": "/tmp/raz-toml-forge-hve0pc9z/target/release/smoke-toml",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "toml",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 4.003,
+      "executable": "/tmp/raz-toml-llvm-oloko9kq/target/release/smoke-toml",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "tracing",
+    "forge": {
+      "package": "tracing",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 17.249,
+      "executable": "/tmp/raz-tracing-forge-ebpcj9fu/target/release/smoke-tracing",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "tracing",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 17.562,
+      "executable": "/tmp/raz-tracing-llvm-380hq1f1/target/release/smoke-tracing",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "uring",
+    "forge": {
+      "package": "uring",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 0.944,
+      "executable": "/tmp/raz-uring-forge-kk3enf2h/target/release/smoke-uring",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "uring",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.933,
+      "executable": "/tmp/raz-uring-llvm-otlaqaas/target/release/smoke-uring",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "uuid",
+    "forge": {
+      "package": "uuid",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 18.28,
+      "executable": "/tmp/raz-uuid-forge-_ysoori8/target/release/smoke-uuid",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "uuid",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 16.557,
+      "executable": "/tmp/raz-uuid-llvm-u1_bk4x5/target/release/smoke-uuid",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "wasm-component",
+    "forge": {
+      "package": "wasm-component",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.654,
+      "executable": "/tmp/raz-wasm-component-forge-65qg0c90/target/release/smoke-wasm-component",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "wasm-component",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 3.456,
+      "executable": "/tmp/raz-wasm-component-llvm-k8d1tkz3/target/release/smoke-wasm-component",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "wasm-runtime",
+    "forge": {
+      "package": "wasm-runtime",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.9,
+      "executable": "/tmp/raz-wasm-runtime-forge-8zvkh1cy/target/release/smoke-wasm-runtime",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "wasm-runtime",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 2.597,
+      "executable": "/tmp/raz-wasm-runtime-llvm-nbbyk_9p/target/release/smoke-wasm-runtime",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "websocket",
+    "forge": {
+      "package": "websocket",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 8.649,
+      "executable": "/tmp/raz-websocket-forge-ekb4par1/target/release/smoke-websocket",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "websocket",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 10.454,
+      "executable": "/tmp/raz-websocket-llvm-jexrcqd3/target/release/smoke-websocket",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "xml",
+    "forge": {
+      "package": "xml",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.403,
+      "executable": "/tmp/raz-xml-forge-0ax8q6uu/target/release/smoke-xml",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "xml",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.453,
+      "executable": "/tmp/raz-xml-llvm-s18a30vz/target/release/smoke-xml",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "yaml",
+    "forge": {
+      "package": "yaml",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 2.568,
+      "executable": "/tmp/raz-yaml-forge-xn6kxt4z/target/release/smoke-yaml",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "yaml",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 2.59,
+      "executable": "/tmp/raz-yaml-llvm-9muytv2a/target/release/smoke-yaml",
+      "detail": "",
+      "ok": true
+    }
+  },
+  {
+    "package": "zstd",
+    "forge": {
+      "package": "zstd",
+      "backend": "forge",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.835,
+      "executable": "/tmp/raz-zstd-forge-rtih1r1j/target/release/smoke-zstd",
+      "detail": "",
+      "ok": true
+    },
+    "llvm": {
+      "package": "zstd",
+      "backend": "llvm",
+      "build_ok": true,
+      "executable_ok": true,
+      "run_ok": true,
+      "build_seconds": 1.724,
+      "executable": "/tmp/raz-zstd-llvm-2c2lb0dt/target/release/smoke-zstd",
+      "detail": "",
+      "ok": true
+    }
+  }
+]

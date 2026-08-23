@@ -1,0 +1,22 @@
+{
+  "name": "oauth2",
+  "owners": [
+    "raz-language"
+  ],
+  "versions": [
+    {
+      "archive": "packages/oauth2/0.1.0.dpk",
+      "checksum": "7fb49fa2b1ab6883",
+      "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/oauth2/0.1.0.dpk",
+      "metadata": {
+        "description": "OAuth 2.0 authorization-code helpers with S256 Proof Key for Code Exchange (PKCE)."
+      },
+      "name": "oauth2",
+      "owners": [
+        "raz-language"
+      ],
+      "version": "0.1.0",
+      "yanked": false
+    }
+  ]
+}

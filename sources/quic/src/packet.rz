@@ -1,0 +1,72 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace quic::packet;
+
+import quic::error;
+
+public struct InvariantHeader {
+    bool long_header;
+    bool fixed_bit;
+    i64 packet_type;
+    u64 version;
+    usize destination_connection_id;
+    i64 destination_connection_id_length;
+    usize source_connection_id;
+    i64 source_connection_id_length;
+    i64 payload_offset;
+}
+
+fn load(usize address) -> i64 { unsafe { return (*((address)as u8*const))as i64; } }
+
+fn be32(usize address) -> u64 {
+    return ((load(address)as u64) << 24) |
+        ((load(address + 1)as u64) << 16) |
+        ((load(address + 2)as u64) << 8) |
+        (load(address + 3)as u64);
+}
+
+/// Parses the version-independent portion of a QUIC long or short header.
+/// Short headers require the caller's negotiated destination connection-ID length.
+public fn parse_invariant(
+    usize input,
+    i64 length,
+    i64 short_destination_connection_id_length,
+    InvariantHeader&mut output,
+) -> QuicError {
+    if (input == 0 || length < 1 || short_destination_connection_id_length < 0 ||
+        short_destination_connection_id_length > 20) { return QuicError::InvalidInput; }
+    i64 first = load(input);
+    output.long_header = (first & 128) != 0;
+    output.fixed_bit = (first & 64) != 0;
+    output.packet_type = -1;
+    output.version = 0;
+    output.destination_connection_id = 0;
+    output.destination_connection_id_length = 0;
+    output.source_connection_id = 0;
+    output.source_connection_id_length = 0;
+    output.payload_offset = 1;
+
+    if (!output.long_header) {
+        if (length < 1 + short_destination_connection_id_length) { return QuicError::UnexpectedEnd; }
+        output.destination_connection_id = input + 1;
+        output.destination_connection_id_length = short_destination_connection_id_length;
+        output.payload_offset = 1 + short_destination_connection_id_length;
+        return QuicError::None;
+    }
+
+    if (length < 7) { return QuicError::UnexpectedEnd; }
+    output.packet_type = (first >> 4) & 3;
+    output.version = be32(input + 1);
+    i64 destination_length = load(input + 5);
+    if (destination_length > 20 || length < 6 + destination_length + 1) { return QuicError::InvalidPacket; }
+    output.destination_connection_id = input + 6;
+    output.destination_connection_id_length = destination_length;
+    i64 source_length_offset = 6 + destination_length;
+    i64 source_length = load(input + source_length_offset);
+    if (source_length > 20 || length < source_length_offset + 1 + source_length) { return QuicError::InvalidPacket; }
+    output.source_connection_id = input + source_length_offset + 1;
+    output.source_connection_id_length = source_length;
+    output.payload_offset = source_length_offset + 1 + source_length;
+    return QuicError::None;
+}

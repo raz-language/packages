@@ -1,0 +1,16 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace ssz::error;
+
+public enum SszError {
+    None,
+    End,
+    InvalidInput,
+    InvalidBoolean,
+    UnexpectedEnd,
+    OutputFull,
+    WorkspaceFull,
+    LimitExceeded,
+    HashFailure,
+}

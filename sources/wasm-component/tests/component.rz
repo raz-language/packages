@@ -1,0 +1,10 @@
+import wasm_component::error;
+import wasm_component::binary;
+
+fn main() -> i64 {
+    u8 component[8] = [0, 97, 115, 109, 13, 0, 1, 0];
+    Header header;
+    if (wasm_component::binary::parse_header(&component[0]as usize, 8, &mut header) != ComponentError::None) { return 1; }
+    if (header.layer != EncodingLayer::Component) { return 2; }
+    return 0;
+}

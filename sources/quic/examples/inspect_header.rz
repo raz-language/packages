@@ -1,0 +1,8 @@
+import quic::packet;
+
+fn main() -> i64 {
+    u8 packet[7] = [192, 0, 0, 0, 1, 0, 0];
+    InvariantHeader header;
+    if (quic::packet::parse_invariant(&packet[0]as usize, 7, 0, &mut header) != QuicError::None) { return 1; }
+    return 0;
+}

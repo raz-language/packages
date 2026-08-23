@@ -1,0 +1,16 @@
+# Copyright 2026 Mario Vinciguerra
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "package-interoperability-tests"
+version = "0.1.0"
+kind = "executable"
+entry = "src/main.rz"
+
+[dependencies]
+base58 = "../../sources/base58"
+bech32 = "../../sources/bech32"
+crypto = "../../sources/crypto"
+merkle = "../../sources/merkle"
+rlp = "../../sources/rlp"
+ssz = "../../sources/ssz"

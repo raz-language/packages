@@ -1,0 +1,15 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace oauth2::error;
+
+public enum OAuth2Error {
+    None,
+    InvalidInput,
+    InvalidVerifier,
+    InvalidChallenge,
+    InvalidResponse,
+    OutputFull,
+    CryptoFailure,
+    JsonFailure,
+}

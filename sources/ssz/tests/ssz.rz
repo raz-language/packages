@@ -1,0 +1,39 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import ssz::codec;
+import ssz::error;
+import ssz::merkle;
+
+fn main() -> i64 {
+    u8 encoded[16];
+    SszWriter writer = ssz::codec::writer(&mut encoded[0]as usize, 16);
+
+    if (ssz::codec::write_bool(&mut writer, true) != SszError::None) { return 1; }
+    if (ssz::codec::write_u32(&mut writer, 0x78563412) != SszError::None) { return 2; }
+
+    SszReader reader = ssz::codec::reader(&encoded[0]as usize, ssz::codec::written(&writer));
+    bool flag = false;
+    u32 number = 0;
+
+    if (ssz::codec::read_bool(&mut reader, &mut flag) != SszError::None || !flag) { return 3; }
+    if (ssz::codec::read_u32(&mut reader, &mut number) != SszError::None || number != 0x78563412) {
+        return 4;
+    }
+
+    u8 chunks[64];
+    u8 workspace[64];
+    u8 root[32];
+
+    if (ssz::merkle::merkleize(
+            &chunks[0]as usize,
+            2,
+            2,
+            &mut workspace[0]as usize,
+            64,
+            &mut root[0]as usize
+    ) != SszError::None) {
+        return 5;
+    }
+    return 0;
+}

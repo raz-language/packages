@@ -1,0 +1,22 @@
+{
+  "name": "wasm-runtime",
+  "owners": [
+    "raz-language"
+  ],
+  "versions": [
+    {
+      "archive": "packages/wasm-runtime/0.1.0.dpk",
+      "checksum": "e4032343a6c5f67f",
+      "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/wasm-runtime/0.1.0.dpk",
+      "metadata": {
+        "description": "Bounded WebAssembly core execution primitives for Raz."
+      },
+      "name": "wasm-runtime",
+      "owners": [
+        "raz-language"
+      ],
+      "version": "0.1.0",
+      "yanked": false
+    }
+  ]
+}

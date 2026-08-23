@@ -1,0 +1,138 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace wasm_component::binary;
+
+import wasm_component::error;
+import wasm_component::leb128;
+
+public enum EncodingLayer {
+    CoreModule,
+    Component,
+}
+
+public struct Header {
+    EncodingLayer layer;
+    i64 version;
+}
+
+public struct SectionView {
+    i64 id;
+    usize payload;
+    i64 length;
+    i64 offset;
+}
+
+public struct SectionReader {
+    usize input;
+    i64 length;
+    i64 offset;
+}
+
+public struct NameView {
+    usize data;
+    i64 length;
+}
+
+fn load(usize address) -> i64 { unsafe { return (*((address)as u8*const))as i64; } }
+
+fn continuation(usize input, i64 length, i64 index) -> i64 {
+    if (index >= length) { return -1; }
+    return load(input + index);
+}
+
+fn utf8_valid(usize input, i64 length) -> bool {
+    i64 i = 0;
+    while (i < length) {
+        i64 first = load(input + i);
+        if (first < 128) { i += 1; continue; }
+        i64 count = 0;
+        i64 minimum_second = 128;
+        i64 maximum_second = 191;
+        if (first >= 194 && first <= 223) { count = 1; }
+        else if (first >= 224 && first <= 239) {
+            count = 2;
+            if (first == 224) { minimum_second = 160; }
+            if (first == 237) { maximum_second = 159; }
+        } else if (first >= 240 && first <= 244) {
+            count = 3;
+            if (first == 240) { minimum_second = 144; }
+            if (first == 244) { maximum_second = 143; }
+        } else { return false; }
+        i64 second = continuation(input, length, i + 1);
+        if (second < minimum_second || second > maximum_second) { return false; }
+        i64 j = 2;
+        while (j <= count) {
+            i64 byte = continuation(input, length, i + j);
+            if (byte < 128 || byte > 191) { return false; }
+            j += 1;
+        }
+        i += count + 1;
+    }
+    return true;
+}
+
+public fn parse_header(usize input, i64 length, Header&mut output) -> ComponentError {
+    if (input == 0 || length < 8) { return ComponentError::UnexpectedEnd; }
+    if (load(input) != 0 || load(input + 1) != 97 || load(input + 2) != 115 || load(input + 3) != 109) {
+        return ComponentError::InvalidMagic;
+    }
+    i64 version = load(input + 4) | (load(input + 5) << 8);
+    i64 layer = load(input + 6) | (load(input + 7) << 8);
+    if (layer == 0 && version == 1) {
+        output.layer = EncodingLayer::CoreModule;
+        output.version = version;
+        return ComponentError::None;
+    }
+    if (layer == 1 && version == 13) {
+        output.layer = EncodingLayer::Component;
+        output.version = version;
+        return ComponentError::None;
+    }
+    return ComponentError::UnsupportedEncoding;
+}
+
+public fn sections(usize input, i64 length) -> SectionReader {
+    return SectionReader { input: input, length: length, offset: 8 };
+}
+
+public fn next_section(SectionReader&mut reader, SectionView&mut output) -> ComponentError {
+    if (reader.offset == reader.length) { return ComponentError::End; }
+    if (reader.input == 0 || reader.length < 8 || reader.offset < 8 || reader.offset > reader.length) {
+        return ComponentError::InvalidInput;
+    }
+    i64 section_offset = reader.offset;
+    i64 id = load(reader.input + reader.offset);
+    reader.offset += 1;
+    u64 size = 0;
+    i64 consumed = 0;
+    ComponentError error = wasm_component::leb128::read_u32(
+        reader.input + reader.offset,
+        reader.length - reader.offset,
+        &mut size,
+        &mut consumed
+    );
+    if (error != ComponentError::None) { return error; }
+    reader.offset += consumed;
+    if (size > ((reader.length - reader.offset)as u64)) { return ComponentError::UnexpectedEnd; }
+    output.id = id;
+    output.payload = reader.input + reader.offset;
+    output.length = size as i64;
+    output.offset = section_offset;
+    reader.offset += output.length;
+    return ComponentError::None;
+}
+
+public fn read_name(usize input, i64 length, NameView&mut output, i64&mut consumed) -> ComponentError {
+    *consumed = 0;
+    u64 name_length = 0;
+    i64 prefix = 0;
+    ComponentError error = wasm_component::leb128::read_u32(input, length, &mut name_length, &mut prefix);
+    if (error != ComponentError::None) { return error; }
+    if (name_length > ((length - prefix)as u64)) { return ComponentError::UnexpectedEnd; }
+    if (!utf8_valid(input + prefix, name_length as i64)) { return ComponentError::InvalidUtf8; }
+    output.data = input + prefix;
+    output.length = name_length as i64;
+    *consumed = prefix + output.length;
+    return ComponentError::None;
+}

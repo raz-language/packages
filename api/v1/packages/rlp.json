@@ -1,0 +1,22 @@
+{
+  "name": "rlp",
+  "owners": [
+    "raz-language"
+  ],
+  "versions": [
+    {
+      "archive": "packages/rlp/0.1.0.dpk",
+      "checksum": "22a4ac9c3d37250f",
+      "download": "https://raw.githubusercontent.com/raz-language/packages/main/packages/rlp/0.1.0.dpk",
+      "metadata": {
+        "description": "Canonical Recursive Length Prefix encoding for Raz."
+      },
+      "name": "rlp",
+      "owners": [
+        "raz-language"
+      ],
+      "version": "0.1.0",
+      "yanked": false
+    }
+  ]
+}

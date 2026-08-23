@@ -1,0 +1,15 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace quic::error;
+
+public enum QuicError {
+    None,
+    End,
+    InvalidInput,
+    InvalidVarint,
+    InvalidPacket,
+    InvalidParameter,
+    UnexpectedEnd,
+    OutputFull,
+}

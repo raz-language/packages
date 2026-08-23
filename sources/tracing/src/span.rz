@@ -1,0 +1,184 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace tracing::span;
+
+import core::atomic;
+import core::bytes;
+import std::time;
+
+public enum SpanStatus {
+    Unset,
+    Ok,
+    Error,
+}
+
+public enum EventLevel {
+    Trace,
+    Debug,
+    Info,
+    Warn,
+    Error,
+}
+
+public struct TraceId {
+    u64 high;
+    u64 low;
+}
+
+public struct SpanContext {
+    TraceId trace_id;
+    u64 span_id;
+    i64 flags;
+}
+
+public struct Tracer {
+    u64 seed;
+    i64 sequence;
+}
+
+public struct Span {
+    SpanContext context;
+    u64 parent_span_id;
+    BytesView name;
+    i64 started_nanos;
+    i64 ended_nanos;
+    SpanStatus status;
+    bool ended;
+}
+
+public struct TraceEvent {
+    SpanContext context;
+    EventLevel level;
+    BytesView name;
+    BytesView attributes;
+    i64 timestamp_nanos;
+}
+
+fn tracer_address(Tracer& tracer) -> usize {
+    unsafe { return tracer as usize; }
+}
+
+fn borrowed_view(usize data, i64 length) -> BytesView {
+    if (length < 0 || (length > 0 && data == 0)) {
+        return BytesView { data: 0, length: 0 };
+    }
+    return BytesView { data: data, length: length };
+}
+
+fn mix(u64 value) -> u64 {
+    u64 result = value;
+
+    result ^= result >> 30;
+    result *= 0xbf58476d1ce4e5b9;
+    result ^= result >> 27;
+    result *= 0x94d049bb133111eb;
+    result ^= result >> 31;
+    return result;
+}
+
+fn next_value(Tracer&mut tracer) -> u64 {
+    i64 sequence = core::atomic::fetch_add_i64_ordered(
+        tracer_address(tracer) + 8,
+        1,
+        core::atomic::relaxed
+    ) + 1;
+    u64 result = mix(tracer.seed ^ (sequence as u64));
+
+    if (result == 0) { return 1; }
+    return result;
+}
+
+public fn create(u64 seed) -> Tracer {
+    u64 actual = seed;
+
+    if (actual == 0) { actual = 0x72617a2d74726163; }
+    return Tracer { seed: actual, sequence: 0 };
+}
+
+public fn valid_context(SpanContext& context) -> bool {
+    return (context.trace_id.high != 0 || context.trace_id.low != 0) && context.span_id != 0;
+}
+
+public fn is_sampled(SpanContext& context) -> bool { return (context.flags & 1) != 0; }
+
+public fn start_root(
+    Tracer&mut tracer,
+    usize name,
+    i64 name_length,
+    bool sampled,
+) -> Span {
+    u64 high = next_value(tracer);
+    u64 low = next_value(tracer);
+    i64 flags = 0;
+
+    if (sampled) { flags = 1; }
+    return Span {
+        context: SpanContext {
+            trace_id: TraceId { high: high, low: low },
+            span_id: next_value(tracer),
+            flags: flags,
+        },
+        parent_span_id: 0,
+        name: borrowed_view(name, name_length),
+        started_nanos: std::time::monotonic_nanos(),
+        ended_nanos: 0,
+        status: SpanStatus::Unset,
+        ended: false,
+    };
+}
+
+public fn start_child(
+    Tracer&mut tracer,
+    SpanContext& parent,
+    usize name,
+    i64 name_length,
+) -> Span {
+    return Span {
+        context: SpanContext {
+            trace_id: parent.trace_id,
+            span_id: next_value(tracer),
+            flags: parent.flags,
+        },
+        parent_span_id: parent.span_id,
+        name: borrowed_view(name, name_length),
+        started_nanos: std::time::monotonic_nanos(),
+        ended_nanos: 0,
+        status: SpanStatus::Unset,
+        ended: false,
+    };
+}
+
+public fn finish(Span&mut span, SpanStatus status) -> bool {
+    if (span.ended) { return false; }
+    span.ended_nanos = std::time::monotonic_nanos();
+    if (span.ended_nanos < span.started_nanos) { span.ended_nanos = span.started_nanos; }
+    span.status = status;
+    span.ended = true;
+    return true;
+}
+
+public fn duration_nanos(Span& span) -> i64 {
+    i64 end = span.ended_nanos;
+
+    if (!span.ended) { end = std::time::monotonic_nanos(); }
+    if (end < span.started_nanos) { return 0; }
+    return end - span.started_nanos;
+}
+
+public fn event(
+    SpanContext& context,
+    EventLevel level,
+    usize name,
+    i64 name_length,
+    usize attributes,
+    i64 attributes_length,
+) -> TraceEvent {
+    return TraceEvent {
+        context: context,
+        level: level,
+        name: borrowed_view(name, name_length),
+        attributes: borrowed_view(attributes, attributes_length),
+        timestamp_nanos: std::time::monotonic_nanos(),
+    };
+}

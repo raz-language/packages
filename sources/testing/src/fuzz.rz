@@ -1,0 +1,47 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace testing::fuzz;
+
+import testing::random;
+
+public struct Mutator { TestRng rng; u64 seed; i64 mutations; }
+public fn create(u64 seed) -> Mutator { return Mutator { rng: testing::random::create(seed), seed: seed, mutations: 0 }; }
+fn load(usize address) -> i64 { unsafe { return (*((address)as u8*const))as i64; } }
+fn store(usize address, i64 value) { unsafe { *((address)as u8*mut) = value as u8; } }
+
+/// Deterministically mutates a caller-owned byte buffer in place. Returns false for invalid arguments.
+public fn mutate(Mutator&mut mutator, usize data, i64 length, i64 rounds) -> bool {
+    if (length < 0 || rounds < 0 || (length > 0 && data == 0)) { return false; }
+    if (length == 0) { return true; }
+    i64 round = 0;
+    while (round < rounds) {
+        i64 index = 0;
+        if (!testing::random::range_i64(&mut mutator.rng, 0, length, &mut index)) { return false; }
+        u64 action = testing::random::next_u64(&mut mutator.rng) & 3;
+        i64 value = load(data + index);
+        if (action == 0) {
+            i64 bit = (testing::random::next_u64(&mut mutator.rng) & 7)as i64;
+            value = value ^ (1 << bit);
+        } else if (action == 1) {
+            value = (testing::random::next_u64(&mut mutator.rng) & 255)as i64;
+        } else if (action == 2) {
+            value = (value + 1) & 255;
+        } else {
+            value = (value - 1) & 255;
+        }
+        store(data + index, value);
+        mutator.mutations += 1;
+        round += 1;
+    }
+    return true;
+}
+
+public fn mutation_count(Mutator& mutator) -> i64 { return mutator.mutations; }
+
+/// Copies one corpus seed into caller-owned storage before mutation.
+public fn seed_copy(usize source, i64 length, usize output, i64 capacity) -> bool {
+    if (length < 0 || capacity < length || (length > 0 && (source == 0 || output == 0))) { return false; }
+    i64 i = 0; while (i < length) { store(output + i, load(source + i)); i += 1; }
+    return true;
+}

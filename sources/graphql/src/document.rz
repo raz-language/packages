@@ -1,0 +1,214 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace graphql::document;
+
+import graphql::error;
+
+public struct DocumentLimits {
+    i64 maximum_depth;
+    i64 maximum_tokens;
+}
+
+public struct ValidationResult {
+    GraphqlError error;
+    i64 offset;
+    i64 tokens;
+    i64 maximum_depth;
+}
+
+public fn default_limits() -> DocumentLimits {
+    return DocumentLimits { maximum_depth: 64, maximum_tokens: 65536 };
+}
+
+fn load(usize address) -> i64 {
+    unsafe { return (*((address)as u8*const))as i64; }
+}
+
+fn name_start(i64 byte) -> bool {
+    return byte == 95 || (byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122);
+}
+
+fn name_continue(i64 byte) -> bool {
+    return name_start(byte) || (byte >= 48 && byte <= 57);
+}
+
+fn ignored(i64 byte) -> bool {
+    return byte == 9 || byte == 10 || byte == 13 || byte == 32 || byte == 44;
+}
+
+fn punctuator(i64 byte) -> bool {
+    return byte == 33 || byte == 36 || byte == 38 || byte == 40 || byte == 41 ||
+        byte == 58 || byte == 61 || byte == 64 || byte == 91 || byte == 93 ||
+        byte == 123 || byte == 124 || byte == 125;
+}
+
+fn number(usize input, i64 length, i64&mut offset) -> bool {
+    i64 i = *offset;
+
+    if (load(input + i) == 45) { i += 1; }
+    if (i >= length) { return false; }
+
+    if (load(input + i) == 48) {
+        i += 1;
+        if (i < length && load(input + i) >= 48 && load(input + i) <= 57) { return false; }
+    } else {
+        if (load(input + i) < 49 || load(input + i) > 57) { return false; }
+        while (i < length && load(input + i) >= 48 && load(input + i) <= 57) { i += 1; }
+    }
+    if (i < length && load(input + i) == 46) {
+        i += 1;
+        if (i >= length || load(input + i) < 48 || load(input + i) > 57) { return false; }
+        while (i < length && load(input + i) >= 48 && load(input + i) <= 57) { i += 1; }
+    }
+    if (i < length && (load(input + i) == 69 || load(input + i) == 101)) {
+        i += 1;
+        if (i < length && (load(input + i) == 43 || load(input + i) == 45)) { i += 1; }
+        if (i >= length || load(input + i) < 48 || load(input + i) > 57) { return false; }
+        while (i < length && load(input + i) >= 48 && load(input + i) <= 57) { i += 1; }
+    }
+    *offset = i;
+    return true;
+}
+
+fn string_value(usize input, i64 length, i64&mut offset) -> bool {
+    i64 i = *offset;
+    bool block = i + 2 < length && load(input + i + 1) == 34 && load(input + i + 2) == 34;
+
+    if (block) {
+        i += 3;
+        while (i + 2 < length) {
+            if (load(input + i) == 34 && load(input + i + 1) == 34 && load(input + i + 2) == 34) {
+                *offset = i + 3;
+                return true;
+            }
+            i += 1;
+        }
+        return false;
+    }
+
+    i += 1;
+    while (i < length) {
+        i64 byte = load(input + i);
+        if (byte == 34) {
+            *offset = i + 1;
+            return true;
+        }
+        if (byte == 10 || byte == 13 || byte < 32) { return false; }
+        if (byte == 92) {
+            i += 1;
+            if (i >= length) { return false; }
+            byte = load(input + i);
+            if (byte == 117) {
+                i64 digits = 0;
+                while (digits < 4) {
+                    i += 1;
+                    if (i >= length) { return false; }
+                    i64 value = load(input + i);
+                    if (!((value >= 48 && value <= 57) || (value >= 65 && value <= 70) || (value >= 97 && value <= 102))) {
+                        return false;
+                    }
+                    digits += 1;
+                }
+            } else if (!(byte == 34 || byte == 47 || byte == 92 || byte == 98 || byte == 102 || byte == 110 || byte == 114 || byte == 116)) {
+                return false;
+            }
+        }
+        i += 1;
+    }
+    return false;
+}
+
+fn fail(ValidationResult&mut output, GraphqlError error, i64 offset, i64 tokens, i64 depth) -> GraphqlError {
+    *output = ValidationResult { error: error, offset: offset, tokens: tokens, maximum_depth: depth };
+    return error;
+}
+
+/// Performs a bounded lexical and delimiter validation of an executable GraphQL document.
+public fn validate(
+    usize input,
+    i64 length,
+    DocumentLimits& limits,
+    ValidationResult&mut output,
+) -> GraphqlError {
+    *output = ValidationResult { error: GraphqlError::None, offset: 0, tokens: 0, maximum_depth: 0 };
+    if (input == 0 || length <= 0 || limits.maximum_depth <= 0 || limits.maximum_depth > 64 || limits.maximum_tokens <= 0) {
+        return fail(output, GraphqlError::InvalidInput, 0, 0, 0);
+    }
+
+    u8 stack[64];
+    i64 depth = 0;
+    i64 maximum_depth = 0;
+    i64 tokens = 0;
+    i64 offset = 0;
+    bool selection_seen = false;
+
+    // Ignore one UTF-8 BOM, as allowed by the source text grammar.
+    if (length >= 3 && load(input) == 239 && load(input + 1) == 187 && load(input + 2) == 191) { offset = 3; }
+
+    while (offset < length) {
+        i64 byte = load(input + offset);
+
+        if (ignored(byte)) { offset += 1; continue; }
+        if (byte == 35) {
+            offset += 1;
+            while (offset < length && load(input + offset) != 10 && load(input + offset) != 13) { offset += 1; }
+            continue;
+        }
+        i64 start = offset;
+
+        if (name_start(byte)) {
+            offset += 1;
+            while (offset < length && name_continue(load(input + offset))) { offset += 1; }
+        } else if (byte == 45 || (byte >= 48 && byte <= 57)) {
+            if (!number(input, length, &mut offset)) {
+                return fail(output, GraphqlError::InvalidToken, start, tokens, maximum_depth);
+            }
+        } else if (byte == 34) {
+            if (!string_value(input, length, &mut offset)) {
+                return fail(output, GraphqlError::UnexpectedEnd, start, tokens, maximum_depth);
+            }
+        } else if (byte == 46) {
+            if (offset + 2 >= length || load(input + offset + 1) != 46 || load(input + offset + 2) != 46) {
+                return fail(output, GraphqlError::InvalidToken, start, tokens, maximum_depth);
+            }
+            offset += 3;
+        } else if (punctuator(byte)) {
+            if (byte == 123 || byte == 40 || byte == 91) {
+                if (depth >= limits.maximum_depth) {
+                    return fail(output, GraphqlError::DepthExceeded, start, tokens, maximum_depth);
+                }
+                i64 closing = 125;
+                if (byte == 40) { closing = 41; }
+                if (byte == 91) { closing = 93; }
+                stack[depth] = closing as u8;
+                depth += 1;
+                if (depth > maximum_depth) { maximum_depth = depth; }
+                if (byte == 123) { selection_seen = true; }
+            } else if (byte == 125 || byte == 41 || byte == 93) {
+                if (depth <= 0 || stack[depth - 1]as i64 != byte) {
+                    return fail(output, GraphqlError::InvalidDocument, start, tokens, maximum_depth);
+                }
+                depth -= 1;
+            }
+            offset += 1;
+        } else {
+            return fail(output, GraphqlError::InvalidToken, start, tokens, maximum_depth);
+        }
+
+        tokens += 1;
+        if (tokens > limits.maximum_tokens) {
+            return fail(output, GraphqlError::TokenLimitExceeded, start, tokens, maximum_depth);
+        }
+    }
+    if (depth != 0) { return fail(output, GraphqlError::UnexpectedEnd, length, tokens, maximum_depth); }
+    if (tokens == 0 || !selection_seen) { return fail(output, GraphqlError::InvalidDocument, length, tokens, maximum_depth); }
+
+    *output = ValidationResult {
+        error: GraphqlError::None,
+        offset: length,
+        tokens: tokens,
+        maximum_depth: maximum_depth,
+    };
+    return GraphqlError::None;
+}

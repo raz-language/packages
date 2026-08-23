@@ -1,0 +1,15 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+import ssz::codec;
+import ssz::error;
+
+fn main() -> i64 {
+    u8 output[8];
+    SszWriter writer = ssz::codec::writer(&mut output[0]as usize, 8);
+
+    if (ssz::codec::write_u64(&mut writer, 42) != SszError::None) {
+        return 1;
+    }
+    return 0;
+}

@@ -1,0 +1,20 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace rpc::error;
+
+public enum RpcError {
+    None,
+    End,
+    InvalidInput,
+    InvalidMagic,
+    UnsupportedVersion,
+    InvalidKind,
+    InvalidHeader,
+    UnexpectedEnd,
+    ChecksumMismatch,
+    OutputFull,
+    TableFull,
+    DuplicateRequest,
+    UnknownRequest,
+}

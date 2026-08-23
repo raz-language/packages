@@ -1,0 +1,53 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace metrics::gauge;
+
+import core::atomic;
+
+public struct Gauge {
+    i64 value;
+}
+
+fn address(Gauge& gauge) -> usize {
+    unsafe { return gauge as usize; }
+}
+
+public fn create(i64 initial) -> Gauge {
+    return Gauge { value: initial };
+}
+
+public fn load(Gauge& gauge) -> i64 {
+    return core::atomic::load_i64_ordered(address(gauge), core::atomic::relaxed);
+}
+
+public fn set(Gauge&mut gauge, i64 value) {
+    core::atomic::store_i64_ordered(address(gauge), value, core::atomic::release);
+}
+
+public fn add(Gauge&mut gauge, i64 delta) -> bool {
+    usize storage = address(gauge);
+    i64 current = core::atomic::load_i64_ordered(storage, core::atomic::relaxed);
+
+    while (true) {
+        if (delta > 0 && current > 9223372036854775807 - delta) { return false; }
+        if (delta < 0 && current < -9223372036854775807 - delta) { return false; }
+
+        i64 desired = current + delta;
+
+        if (core::atomic::compare_exchange_i64_ordered(
+                storage,
+                current,
+                desired,
+                core::atomic::relaxed,
+                core::atomic::relaxed
+        )) {
+            return true;
+        }
+        current = core::atomic::load_i64_ordered(storage, core::atomic::relaxed);
+    }
+    return false;
+}
+
+public fn increment(Gauge&mut gauge) -> bool { return add(gauge, 1); }
+public fn decrement(Gauge&mut gauge) -> bool { return add(gauge, -1); }

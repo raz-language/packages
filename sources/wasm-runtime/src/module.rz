@@ -1,0 +1,55 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace wasm_runtime::module;
+
+import wasm_component::binary;
+import wasm_component::error;
+import wasm_component::leb128;
+import wasm_runtime::error;
+
+public struct FunctionBodyView {
+    usize data;
+    i64 length;
+    i64 defined_index;
+}
+
+public fn function_body(usize module, i64 length, i64 defined_index, FunctionBodyView&mut output) -> RuntimeError {
+    if (module == 0 || length < 8 || defined_index < 0) { return RuntimeError::InvalidInput; }
+    Header header;
+    if (wasm_component::binary::parse_header(module, length, &mut header) != ComponentError::None ||
+        header.layer != EncodingLayer::CoreModule) { return RuntimeError::InvalidModule; }
+    SectionReader reader = wasm_component::binary::sections(module, length);
+    SectionView section;
+    while (true) {
+        ComponentError section_error = wasm_component::binary::next_section(&mut reader, &mut section);
+        if (section_error == ComponentError::End) { return RuntimeError::FunctionNotFound; }
+        if (section_error != ComponentError::None) { return RuntimeError::InvalidModule; }
+        if (section.id != 10) { continue; }
+        u64 count = 0;
+        i64 consumed = 0;
+        if (wasm_component::leb128::read_u32(section.payload, section.length, &mut count, &mut consumed) != ComponentError::None) {
+            return RuntimeError::InvalidModule;
+        }
+        if ((defined_index as u64) >= count) { return RuntimeError::FunctionNotFound; }
+        i64 cursor = consumed;
+        i64 index = 0;
+        while (index < (count as i64)) {
+            u64 body_length = 0;
+            if (wasm_component::leb128::read_u32(section.payload + cursor, section.length - cursor,
+                    &mut body_length, &mut consumed) != ComponentError::None) { return RuntimeError::InvalidModule; }
+            cursor += consumed;
+            if (body_length > ((section.length - cursor)as u64)) { return RuntimeError::UnexpectedEnd; }
+            if (index == defined_index) {
+                output.data = section.payload + cursor;
+                output.length = body_length as i64;
+                output.defined_index = defined_index;
+                return RuntimeError::None;
+            }
+            cursor += body_length as i64;
+            index += 1;
+        }
+        return RuntimeError::FunctionNotFound;
+    }
+    return RuntimeError::FunctionNotFound;
+}

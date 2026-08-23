@@ -1,0 +1,10 @@
+import xml::reader;
+
+fn main() -> i64 {
+    u8 source[7] = [60,120,47,62,116,120,116];
+    XmlReader reader = xml::reader::create(&mut source[0]as usize, 7);
+    XmlToken token;
+    if (xml::reader::next(&mut reader, &mut token) != XmlError::None) { return 1; }
+    if (token.kind == XmlKind::EmptyElement) { return 0; }
+    return 2;
+}

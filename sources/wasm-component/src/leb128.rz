@@ -1,0 +1,33 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace wasm_component::leb128;
+
+import wasm_component::error;
+
+fn load(usize address) -> i64 { unsafe { return (*((address)as u8*const))as i64; } }
+
+/// Decodes one canonical unsigned 32-bit LEB128 integer.
+public fn read_u32(usize input, i64 length, u64&mut value, i64&mut consumed) -> ComponentError {
+    *value = 0;
+    *consumed = 0;
+    if (input == 0 || length <= 0) { return ComponentError::UnexpectedEnd; }
+    u64 result = 0;
+    i64 shift = 0;
+    i64 i = 0;
+    while (i < length && i < 5) {
+        i64 byte = load(input + i);
+        if (i == 4 && (byte & 240) != 0) { return ComponentError::InvalidLeb128; }
+        result = result | (((byte & 127)as u64) << shift);
+        i += 1;
+        if ((byte & 128) == 0) {
+            if (i > 1 && byte == 0) { return ComponentError::InvalidLeb128; }
+            *value = result;
+            *consumed = i;
+            return ComponentError::None;
+        }
+        shift += 7;
+    }
+    if (i >= length) { return ComponentError::UnexpectedEnd; }
+    return ComponentError::InvalidLeb128;
+}

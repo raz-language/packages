@@ -1,0 +1,183 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace rlp::writer;
+
+import rlp::error;
+
+public struct RlpWriter {
+    usize output;
+    i64 capacity;
+    i64 cursor;
+    RlpError error;
+}
+
+fn load(usize address) -> i64 {
+    unsafe {
+        return (*((address)as u8*const))as i64;
+    }
+}
+
+fn store(usize address, i64 value) {
+    unsafe {
+        *((address)as u8*mut) = value as u8;
+    }
+}
+
+fn integer_width(i64 value) -> i64 {
+    i64 width = 1;
+    i64 remaining = value;
+
+    while (remaining > 255) {
+        remaining >>= 8;
+        width += 1;
+    }
+    return width;
+}
+
+fn prefix_length(i64 payload_length) -> i64 {
+    if (payload_length < 56) {
+        return 1;
+    }
+    return 1 + integer_width(payload_length);
+}
+
+public fn create(usize output, i64 capacity) -> RlpWriter {
+    RlpError error = RlpError::None;
+
+    if (capacity < 0 || (capacity > 0 && output == 0)) {
+        error = RlpError::InvalidInput;
+    }
+    return RlpWriter {
+        output: output,
+        capacity: capacity,
+        cursor: 0,
+        error: error,
+    };
+}
+
+public fn written(RlpWriter& writer) -> i64 {
+    return writer.cursor;
+}
+
+public fn status(RlpWriter& writer) -> RlpError {
+    return writer.error;
+}
+
+public fn bytes_length(usize input, i64 length) -> i64 {
+    if (length < 0 || (length > 0 && input == 0)) {
+        return -1;
+    }
+    if (length == 1 && load(input) < 0x80) {
+        return 1;
+    }
+    if (length > 9223372036854775807 - prefix_length(length)) {
+        return -1;
+    }
+    return prefix_length(length) + length;
+}
+
+public fn list_length(i64 payload_length) -> i64 {
+    if (payload_length < 0 || payload_length > 9223372036854775807 - prefix_length(payload_length)) {
+        return -1;
+    }
+    return prefix_length(payload_length) + payload_length;
+}
+
+fn reserve(RlpWriter&mut writer, i64 amount) -> bool {
+    if (writer.error != RlpError::None) {
+        return false;
+    }
+    if (amount < 0 || writer.cursor > writer.capacity - amount) {
+        writer.error = RlpError::OutputFull;
+        return false;
+    }
+    return true;
+}
+
+fn write_prefix(RlpWriter&mut writer, i64 payload_length, i64 short_base, i64 long_base) -> bool {
+    if (payload_length < 56) {
+        store(writer.output + writer.cursor, short_base + payload_length);
+        writer.cursor += 1;
+        return true;
+    }
+
+    i64 width = integer_width(payload_length);
+
+    store(writer.output + writer.cursor, long_base + width);
+    writer.cursor += 1;
+
+    i64 i = 0;
+
+    while (i < width) {
+        i64 shift = (width - i - 1) * 8;
+
+        store(writer.output + writer.cursor, (payload_length >> shift) & 255);
+        writer.cursor += 1;
+        i += 1;
+    }
+    return true;
+}
+
+public fn bytes(RlpWriter&mut writer, usize input, i64 length) -> RlpError {
+    i64 total = bytes_length(input, length);
+
+    if (total < 0) {
+        writer.error = RlpError::InvalidInput;
+        return writer.error;
+    }
+    if (!reserve(writer, total)) {
+        return writer.error;
+    }
+    if (length == 1 && load(input) < 0x80) {
+        store(writer.output + writer.cursor, load(input));
+        writer.cursor += 1;
+        return RlpError::None;
+    }
+    write_prefix(writer, length, 0x80, 0xb7);
+
+    i64 i = 0;
+
+    while (i < length) {
+        store(writer.output + writer.cursor + i, load(input + i));
+        i += 1;
+    }
+    writer.cursor += length;
+    return RlpError::None;
+}
+
+/// Writes a list prefix for a payload whose fully encoded byte length is known.
+public fn list_header(RlpWriter&mut writer, i64 payload_length) -> RlpError {
+    if (payload_length < 0) {
+        writer.error = RlpError::InvalidInput;
+        return writer.error;
+    }
+
+    i64 header = prefix_length(payload_length);
+
+    if (!reserve(writer, header)) {
+        return writer.error;
+    }
+    write_prefix(writer, payload_length, 0xc0, 0xf7);
+    return RlpError::None;
+}
+
+/// Copies already-canonical child encodings into a list payload.
+public fn encoded(RlpWriter&mut writer, usize input, i64 length) -> RlpError {
+    if (length < 0 || (length > 0 && input == 0)) {
+        writer.error = RlpError::InvalidInput;
+        return writer.error;
+    }
+    if (!reserve(writer, length)) {
+        return writer.error;
+    }
+
+    i64 i = 0;
+
+    while (i < length) {
+        store(writer.output + writer.cursor + i, load(input + i));
+        i += 1;
+    }
+    writer.cursor += length;
+    return RlpError::None;
+}

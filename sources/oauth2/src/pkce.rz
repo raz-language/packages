@@ -1,0 +1,130 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace oauth2::pkce;
+
+import crypto::hash::sha256;
+import crypto::secure;
+import encoding::base64url;
+import oauth2::error;
+
+fn load(usize address) -> i64 {
+    unsafe { return (*((address)as u8*const))as i64; }
+}
+
+fn verifier_byte(i64 byte) -> bool {
+    return (byte >= 65 && byte <= 90) ||
+        (byte >= 97 && byte <= 122) ||
+        (byte >= 48 && byte <= 57) ||
+        byte == 45 || byte == 46 || byte == 95 || byte == 126;
+}
+
+/// RFC 7636 verifier grammar: 43..128 unreserved ASCII characters.
+public fn valid_verifier(usize verifier, i64 length) -> bool {
+    if (verifier == 0 || length < 43 || length > 128) { return false; }
+
+    i64 i = 0;
+
+    while (i < length) {
+        if (!verifier_byte(load(verifier + i))) { return false; }
+        i += 1;
+    }
+    return true;
+}
+
+/// Canonical S256 challenges are exactly 43 unpadded base64url characters.
+public fn valid_s256_challenge(usize challenge, i64 length) -> bool {
+    if (challenge == 0 || length != 43) { return false; }
+    i64 i = 0;
+    while (i < length) {
+        i64 byte = load(challenge + i);
+        if (!((byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122) ||
+            (byte >= 48 && byte <= 57) || byte == 45 || byte == 95)) {
+            return false;
+        }
+        i += 1;
+    }
+    return true;
+}
+
+/// Encodes 32..96 caller-supplied random bytes as a canonical verifier.
+public fn verifier_from_entropy(
+    usize entropy,
+    i64 entropy_length,
+    usize output,
+    i64 capacity,
+    i64&mut written,
+) -> OAuth2Error {
+    *written = 0;
+    if (entropy == 0 || entropy_length < 32 || entropy_length > 96) {
+        return OAuth2Error::InvalidInput;
+    }
+
+    Base64UrlError result = encoding::base64url::encode(
+        entropy,
+        entropy_length,
+        output,
+        capacity,
+        written
+    );
+    if (result == Base64UrlError::OutputFull) { return OAuth2Error::OutputFull; }
+    if (result != Base64UrlError::None || !valid_verifier(output, *written)) {
+        *written = 0;
+        return OAuth2Error::InvalidVerifier;
+    }
+    return OAuth2Error::None;
+}
+
+/// Writes the 43-byte S256 code challenge for a valid verifier.
+public fn challenge_s256(
+    usize verifier,
+    i64 verifier_length,
+    usize output,
+    i64 capacity,
+    i64&mut written,
+) -> OAuth2Error {
+    *written = 0;
+    if (!valid_verifier(verifier, verifier_length)) { return OAuth2Error::InvalidVerifier; }
+    if (output == 0 || capacity < 43) { return OAuth2Error::OutputFull; }
+
+    u8 digest[32];
+
+    if (!crypto::hash::sha256::digest(verifier, verifier_length, &mut digest[0]as usize)) {
+        return OAuth2Error::CryptoFailure;
+    }
+    Base64UrlError encoded = encoding::base64url::encode(
+        &digest[0]as usize,
+        32,
+        output,
+        capacity,
+        written
+    );
+    crypto::secure::zeroize(&mut digest[0]as usize, 32);
+
+    if (encoded == Base64UrlError::OutputFull) { return OAuth2Error::OutputFull; }
+    if (encoded != Base64UrlError::None || *written != 43) {
+        *written = 0;
+        return OAuth2Error::CryptoFailure;
+    }
+    return OAuth2Error::None;
+}
+
+public fn verify_s256(
+    usize verifier,
+    i64 verifier_length,
+    usize expected,
+    i64 expected_length,
+) -> bool {
+    if (!valid_s256_challenge(expected, expected_length)) { return false; }
+
+    u8 actual[43];
+    i64 written = 0;
+
+    if (
+        challenge_s256(verifier, verifier_length, &mut actual[0]as usize, 43, &mut written) !=
+        OAuth2Error::None
+    ) {
+        return false;
+    }
+    return crypto::secure::equal(&actual[0]as usize, expected, 43);
+}

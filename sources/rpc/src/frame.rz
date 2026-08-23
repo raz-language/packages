@@ -1,0 +1,234 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace rpc::frame;
+
+import core::bytes;
+import encoding::checksum;
+import rpc::error;
+
+public enum RpcKind {
+    Request,
+    Response,
+    Notification,
+    Error,
+}
+
+public struct FrameHeader {
+    RpcKind kind;
+    i64 flags;
+    u32 method;
+    u64 request_id;
+    i64 status;
+    i64 payload_length;
+    u32 payload_crc32;
+}
+
+public struct RpcFrame {
+    FrameHeader header;
+    BytesView payload;
+    i64 offset;
+    i64 encoded_length;
+}
+
+public struct FrameDecoder {
+    BytesView source;
+    i64 cursor;
+}
+
+fn load(usize address) -> i64 {
+    unsafe { return (*((address)as u8*const))as i64; }
+}
+
+fn store(usize address, i64 value) {
+    unsafe { *((address)as u8*mut) = value as u8; }
+}
+
+fn write_u16(usize output, i64 value) {
+    store(output, value & 255);
+    store(output + 1, (value >> 8) & 255);
+}
+
+fn read_u16(usize input) -> i64 {
+    return load(input) | (load(input + 1) << 8);
+}
+
+fn write_u32(usize output, u32 value) {
+    i64 i = 0;
+    while (i < 4) {
+        store(output + i, ((value >> (i * 8)) & 255)as i64);
+        i += 1;
+    }
+}
+
+fn read_u32(usize input) -> u32 {
+    u32 value = 0;
+    i64 i = 0;
+    while (i < 4) {
+        value |= (load(input + i)as u32) << (i * 8);
+        i += 1;
+    }
+    return value;
+}
+
+fn write_u64(usize output, u64 value) {
+    i64 i = 0;
+    while (i < 8) {
+        store(output + i, ((value >> (i * 8)) & 255)as i64);
+        i += 1;
+    }
+}
+
+fn read_u64(usize input) -> u64 {
+    u64 value = 0;
+    i64 i = 0;
+    while (i < 8) {
+        value |= (load(input + i)as u64) << (i * 8);
+        i += 1;
+    }
+    return value;
+}
+
+fn kind_byte(RpcKind kind) -> i64 {
+    if (kind == RpcKind::Request) { return 0; }
+    if (kind == RpcKind::Response) { return 1; }
+    if (kind == RpcKind::Notification) { return 2; }
+    return 3;
+}
+
+fn valid_header(FrameHeader& header) -> bool {
+    if (header.flags < 0 || header.flags > 65535 ||
+        header.status < -2147483648 || header.status > 2147483647 ||
+        header.payload_length < 0 || header.payload_length > 4294967295) {
+        return false;
+    }
+    if ((header.kind == RpcKind::Request || header.kind == RpcKind::Response || header.kind == RpcKind::Error) &&
+        header.request_id == 0) {
+        return false;
+    }
+    return true;
+}
+
+public fn header_length() -> i64 { return 32; }
+
+public fn encode_header(FrameHeader& header, usize output, i64 capacity) -> RpcError {
+    if (!valid_header(header)) { return RpcError::InvalidHeader; }
+    if (capacity < 32 || output == 0) { return RpcError::OutputFull; }
+
+    store(output, 82);
+    store(output + 1, 90);
+    store(output + 2, 80);
+    store(output + 3, 67);
+    store(output + 4, 1);
+    store(output + 5, kind_byte(header.kind));
+    write_u16(output + 6, header.flags);
+    write_u32(output + 8, header.method);
+    write_u64(output + 12, header.request_id);
+    write_u32(output + 20, header.status as u32);
+    write_u32(output + 24, header.payload_length as u32);
+    write_u32(output + 28, header.payload_crc32);
+    return RpcError::None;
+}
+
+public fn decode_header(usize input, i64 length, FrameHeader&mut output) -> RpcError {
+    if (length < 32 || input == 0) { return RpcError::UnexpectedEnd; }
+    if (load(input) != 82 || load(input + 1) != 90 || load(input + 2) != 80 || load(input + 3) != 67) {
+        return RpcError::InvalidMagic;
+    }
+    if (load(input + 4) != 1) { return RpcError::UnsupportedVersion; }
+
+    i64 raw_kind = load(input + 5);
+    RpcKind kind = RpcKind::Request;
+
+    if (raw_kind == 0) { kind = RpcKind::Request; }
+    else if (raw_kind == 1) { kind = RpcKind::Response; }
+    else if (raw_kind == 2) { kind = RpcKind::Notification; }
+    else if (raw_kind == 3) { kind = RpcKind::Error; }
+    else { return RpcError::InvalidKind; }
+
+    FrameHeader header = FrameHeader {
+        kind: kind,
+        flags: read_u16(input + 6),
+        method: read_u32(input + 8),
+        request_id: read_u64(input + 12),
+        status: (read_u32(input + 20)as i32)as i64,
+        payload_length: read_u32(input + 24)as i64,
+        payload_crc32: read_u32(input + 28),
+    };
+    if (!valid_header(&header)) { return RpcError::InvalidHeader; }
+    *output = header;
+    return RpcError::None;
+}
+
+/// Encodes one complete checksummed frame into caller-owned storage.
+public fn encode(
+    FrameHeader& header,
+    usize payload,
+    i64 payload_length,
+    usize output,
+    i64 capacity,
+    i64&mut written,
+) -> RpcError {
+    *written = 0;
+    if (payload_length < 0 || payload_length > 4294967295 || (payload_length > 0 && payload == 0)) {
+        return RpcError::InvalidInput;
+    }
+    if (capacity < 32 || payload_length > capacity - 32 || output == 0) { return RpcError::OutputFull; }
+
+    FrameHeader prepared = header;
+    prepared.payload_length = payload_length;
+    prepared.payload_crc32 = encoding::checksum::crc32(payload, payload_length);
+
+    RpcError error = encode_header(&prepared, output, capacity);
+    if (error != RpcError::None) { return error; }
+
+    i64 i = 0;
+    while (i < payload_length) {
+        store(output + 32 + i, load(payload + i));
+        i += 1;
+    }
+    *written = 32 + payload_length;
+    return RpcError::None;
+}
+
+public fn decoder(usize source, i64 length) -> FrameDecoder {
+    return FrameDecoder {
+        source: BytesView { data: source, length: length },
+        cursor: 0,
+    };
+}
+
+public fn position(FrameDecoder& decoder) -> i64 { return decoder.cursor; }
+
+/// Returns a borrowed payload view and advances only after full validation.
+public fn next(FrameDecoder&mut decoder, RpcFrame&mut output) -> RpcError {
+    if (decoder.source.length < 0 || (decoder.source.length > 0 && decoder.source.data == 0) ||
+        decoder.cursor < 0 || decoder.cursor > decoder.source.length) {
+        return RpcError::InvalidInput;
+    }
+    if (decoder.cursor == decoder.source.length) { return RpcError::End; }
+
+    i64 remaining = decoder.source.length - decoder.cursor;
+    FrameHeader header;
+    RpcError error = decode_header(decoder.source.data + decoder.cursor, remaining, &mut header);
+
+    if (error != RpcError::None) { return error; }
+    if (header.payload_length > remaining - 32) { return RpcError::UnexpectedEnd; }
+
+    usize payload = decoder.source.data + decoder.cursor + 32;
+
+    if (encoding::checksum::crc32(payload, header.payload_length) != header.payload_crc32) {
+        return RpcError::ChecksumMismatch;
+    }
+
+    i64 total = 32 + header.payload_length;
+
+    *output = RpcFrame {
+        header: header,
+        payload: BytesView { data: payload, length: header.payload_length },
+        offset: decoder.cursor,
+        encoded_length: total,
+    };
+    decoder.cursor += total;
+    return RpcError::None;
+}

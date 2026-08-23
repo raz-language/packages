@@ -1,0 +1,13 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace secp256k1::error;
+
+public enum SecpError {
+    None,
+    InvalidInput,
+    InvalidPrivateKey,
+    InvalidPublicKeyEncoding,
+    InvalidSignatureEncoding,
+    HighSignatureS,
+}

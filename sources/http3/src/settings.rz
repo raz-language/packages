@@ -1,0 +1,60 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace http3::settings;
+
+import http3::error;
+import quic::error;
+import quic::varint;
+
+public const u64 QPACK_MAX_TABLE_CAPACITY = 1;
+public const u64 MAX_FIELD_SECTION_SIZE = 6;
+public const u64 QPACK_BLOCKED_STREAMS = 7;
+
+public struct Setting {
+    u64 id;
+    u64 value;
+}
+
+public struct SettingsReader {
+    usize input;
+    i64 length;
+    i64 offset;
+}
+
+fn prohibited(u64 id) -> bool { return id == 2 || id == 3 || id == 4 || id == 5; }
+
+public fn reader(usize input, i64 length) -> SettingsReader {
+    return SettingsReader { input: input, length: length, offset: 0 };
+}
+
+public fn next(SettingsReader&mut reader, Setting&mut output) -> Http3Error {
+    if (reader.offset == reader.length) { return Http3Error::End; }
+    if (reader.input == 0 || reader.offset < 0 || reader.offset > reader.length) { return Http3Error::InvalidInput; }
+    i64 consumed = 0;
+    u64 id = 0;
+    QuicError error = quic::varint::read(reader.input + reader.offset, reader.length - reader.offset, &mut id, &mut consumed);
+    if (error != QuicError::None) { return Http3Error::UnexpectedEnd; }
+    reader.offset += consumed;
+    u64 value = 0;
+    error = quic::varint::read(reader.input + reader.offset, reader.length - reader.offset, &mut value, &mut consumed);
+    if (error != QuicError::None) { return Http3Error::UnexpectedEnd; }
+    reader.offset += consumed;
+    if (prohibited(id)) { return Http3Error::InvalidSettings; }
+    output.id = id;
+    output.value = value;
+    return Http3Error::None;
+}
+
+public fn write(u64 id, u64 value, usize output, i64 capacity, i64&mut written) -> Http3Error {
+    *written = 0;
+    if (prohibited(id) || output == 0) { return Http3Error::InvalidSettings; }
+    i64 first = 0;
+    if (quic::varint::write(id, output, capacity, &mut first) != QuicError::None) { return Http3Error::OutputFull; }
+    i64 second = 0;
+    if (quic::varint::write(value, output + first, capacity - first, &mut second) != QuicError::None) {
+        return Http3Error::OutputFull;
+    }
+    *written = first + second;
+    return Http3Error::None;
+}

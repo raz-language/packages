@@ -1,0 +1,20 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace wasm_runtime::error;
+
+public enum RuntimeError {
+    None,
+    InvalidInput,
+    InvalidModule,
+    InvalidLeb128,
+    FunctionNotFound,
+    UnsupportedValueType,
+    UnsupportedOpcode,
+    UnexpectedEnd,
+    StackOverflow,
+    StackUnderflow,
+    TypeMismatch,
+    LocalOutOfRange,
+    Trap,
+}

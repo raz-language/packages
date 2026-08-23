@@ -1,0 +1,16 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace dns::error;
+
+public enum DnsError {
+    None,
+    End,
+    InvalidInput,
+    InvalidHeader,
+    InvalidName,
+    CompressionLoop,
+    UnexpectedEnd,
+    OutputFull,
+    InvalidRecord,
+}

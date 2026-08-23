@@ -15,3 +15,7 @@ None.
 - Seeds and failing case indices are always available for reproduction.
 - Assertion failure storage is caller-owned and bounded.
 - Random generation is deterministic and is not presented as cryptographic randomness.
+
+## Fuzzing (0.2.0)
+
+`testing::fuzz` adds deterministic in-place byte mutation and corpus seed copying. Mutation seeds and counts are explicit so every failing input can be reproduced exactly; the package still owns neither file discovery nor process termination.

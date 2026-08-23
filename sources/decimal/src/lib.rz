@@ -1,0 +1,105 @@
+// Copyright 2026 Mario Vinciguerra
+// SPDX-License-Identifier: Apache-2.0
+
+namespace decimal;
+
+public struct Decimal {
+    i64 coefficient;
+    i64 scale;
+}
+
+public enum DecimalError {
+    None,
+    InvalidScale,
+    Overflow,
+    Inexact,
+}
+
+public fn version_major() -> i64 { return 0; }
+public fn version_minor() -> i64 { return 1; }
+public fn version_patch() -> i64 { return 0; }
+
+fn pow10(i64 scale, i64&mut output) -> bool {
+    if (scale < 0 || scale > 18) { return false; }
+    i64 value = 1;
+    i64 i = 0;
+    while (i < scale) {
+        if (value > 922337203685477580) { return false; }
+        value *= 10;
+        i += 1;
+    }
+    *output = value;
+    return true;
+}
+
+public fn create(i64 coefficient, i64 scale, Decimal&mut output) -> DecimalError {
+    if (scale < 0 || scale > 18) { return DecimalError::InvalidScale; }
+    *output = Decimal { coefficient: coefficient, scale: scale };
+    return DecimalError::None;
+}
+
+public fn normalize(Decimal value) -> Decimal {
+    i64 coefficient = value.coefficient;
+    i64 scale = value.scale;
+    while (scale > 0 && coefficient % 10 == 0) {
+        coefficient /= 10;
+        scale -= 1;
+    }
+    return Decimal { coefficient: coefficient, scale: scale };
+}
+
+fn scale_to(Decimal value, i64 scale, i64&mut output) -> DecimalError {
+    if (scale < value.scale || scale > 18) { return DecimalError::InvalidScale; }
+    i64 factor = 0;
+    if (!pow10(scale - value.scale, &mut factor)) { return DecimalError::Overflow; }
+    if (value.coefficient > 0 && value.coefficient > 9223372036854775807 / factor) { return DecimalError::Overflow; }
+    if (value.coefficient < 0 && value.coefficient < (-9223372036854775807 - 1) / factor) { return DecimalError::Overflow; }
+    *output = value.coefficient * factor;
+    return DecimalError::None;
+}
+
+public fn add(Decimal left, Decimal right, Decimal&mut output) -> DecimalError {
+    i64 scale = left.scale;
+    if (right.scale > scale) { scale = right.scale; }
+    i64 a = 0; i64 b = 0;
+    DecimalError error = scale_to(left, scale, &mut a);
+    if (error != DecimalError::None) { return error; }
+    error = scale_to(right, scale, &mut b);
+    if (error != DecimalError::None) { return error; }
+    if (b > 0 && a > 9223372036854775807 - b) { return DecimalError::Overflow; }
+    if (b < 0 && a < (-9223372036854775807 - 1) - b) { return DecimalError::Overflow; }
+    *output = normalize(Decimal { coefficient: a + b, scale: scale });
+    return DecimalError::None;
+}
+
+public fn subtract(Decimal left, Decimal right, Decimal&mut output) -> DecimalError {
+    if (right.coefficient == (-9223372036854775807 - 1)) { return DecimalError::Overflow; }
+    return add(left, Decimal { coefficient: -right.coefficient, scale: right.scale }, output);
+}
+
+public fn compare(Decimal left, Decimal right, i64&mut ordering) -> DecimalError {
+    i64 scale = left.scale; if (right.scale > scale) { scale = right.scale; }
+    i64 a = 0; i64 b = 0;
+    DecimalError error = scale_to(left, scale, &mut a);
+    if (error != DecimalError::None) { return error; }
+    error = scale_to(right, scale, &mut b);
+    if (error != DecimalError::None) { return error; }
+    if (a < b) { *ordering = -1; } else if (a > b) { *ordering = 1; } else { *ordering = 0; }
+    return DecimalError::None;
+}
+
+public fn rescale_exact(Decimal value, i64 scale, Decimal&mut output) -> DecimalError {
+    if (scale < 0 || scale > 18) { return DecimalError::InvalidScale; }
+    if (scale >= value.scale) {
+        i64 coefficient = 0;
+        DecimalError error = scale_to(value, scale, &mut coefficient);
+        if (error != DecimalError::None) { return error; }
+        *output = Decimal { coefficient: coefficient, scale: scale };
+        return DecimalError::None;
+    }
+    i64 factor = 0;
+    if (!pow10(value.scale - scale, &mut factor)) { return DecimalError::Overflow; }
+    if (value.coefficient % factor != 0) { return DecimalError::Inexact; }
+    *output = Decimal { coefficient: value.coefficient / factor, scale: scale };
+    return DecimalError::None;
+}

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -119,7 +120,17 @@ def main() -> int:
             case_name = f'{package_name}-{test.stem}'
             case = root / case_name
             (case / 'src').mkdir(parents=True)
-            shutil.copy2(test, case / 'src' / 'main.rz')
+            source = test.read_text()
+            if re.search(r'\bfn\s+main\s*\(', source) is None:
+                legacy = re.findall(r'\bfn\s+(test_[A-Za-z0-9_]+)\s*\(\s*\)\s*->\s*i64\b', source)
+                if len(legacy) == 1:
+                    # A few older package tests were authored for `raz test` and
+                    # expose one zero-argument `test_*() -> i64` entry point.
+                    # Behavioral verification runs each file as an external
+                    # executable consumer, so give that legacy shape a tiny
+                    # main wrapper without changing the package source API.
+                    source += f'\nfn main() -> i64 {{\n    return {legacy[0]}();\n}}\n'
+            (case / 'src' / 'main.rz').write_text(source)
             (case / 'raz.toml').write_text(render_manifest(case_name + '-behavior', package_dir))
             try:
                 result = run([args.compiler, 'run', 'raz.toml'], case, args.timeout)

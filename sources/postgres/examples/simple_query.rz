@@ -8,7 +8,7 @@ import postgres::wire;
 fn main() -> i64 {
     u8 out[64];
     i64 q[8] = [83, 69, 76, 69, 67, 84, 32, 49];
-    auto n = wire::write_query(&out, 64, &q, 8);
+    auto n = wire::write_query((&out[0])as usize, 64, (&q[0])as usize, 8);
 
     if (n.is_error()) {
         return 1;

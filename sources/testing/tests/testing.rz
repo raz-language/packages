@@ -5,6 +5,7 @@ import testing::assertions;
 import testing::random;
 import testing::property;
 import testing::benchmark;
+import testing::fuzz;
 
 fn main() -> i64 {
     Failure failures[4];
@@ -51,6 +52,8 @@ fn main() -> i64 {
     if (stats.samples != 2 || stats.minimum_ns != 10 || stats.maximum_ns != 20 || stats.mean_ns != 15.0) {
         return 7;
     }
+    i64 fuzz_result = test_fuzz_mutation();
+    if (fuzz_result != 0) { return fuzz_result; }
     return 0;
 }
 

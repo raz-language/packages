@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import alloc::string;
+import core::bytes;
 import json::core;
 import json::document;
 import json::pointer;

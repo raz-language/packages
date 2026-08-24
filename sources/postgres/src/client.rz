@@ -53,7 +53,7 @@ public fn connected(Client& c) -> bool {
 public fn close(Client&mut c) {
     if (c.socket >= 0) {
         u8 term[5];
-        auto n = wire::write_terminate(&term, 5);
+        auto n = wire::write_terminate((&term[0])as usize, 5);
 
         if (n.is_ok()) {
             std::net::send_all(c.socket, &term, n.unwrap());

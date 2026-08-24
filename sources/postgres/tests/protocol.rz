@@ -5,7 +5,7 @@ import postgres;
 
 fn main() -> i64 {
     u8 msg[12] = [68, 0, 0, 0, 11, 0, 1, 0, 0, 0, 1, 52];
-    auto parsed = postgres::wire::parse_message(msg as usize, 12, 1024);
+    auto parsed = postgres::wire::parse_message(&msg[0]as usize, 12, 1024);
 
     if (parsed.is_error()) {
         return 1;
@@ -13,7 +13,7 @@ fn main() -> i64 {
 
     MessageView message = parsed.unwrap();
     FieldView fields[1];
-    auto count = postgres::wire::parse_data_row(&message, fields as usize, 1);
+    auto count = postgres::wire::parse_data_row(&message, &mut fields[0]as usize, 1);
 
     if (count.is_error() || count.unwrap() != 1) {
         return 2;
@@ -26,7 +26,7 @@ fn main() -> i64 {
     }
 
     u8 ssl[8];
-    auto ssl_len = postgres::wire::write_ssl_request(ssl as usize, 8);
+    auto ssl_len = postgres::wire::write_ssl_request(&mut ssl[0]as usize, 8);
 
     if (ssl_len.is_error() || ssl_len.unwrap() != 8) {
         return 4;
@@ -36,7 +36,7 @@ fn main() -> i64 {
     }
 
     u8 recv_buffer[64];
-    auto receiver = postgres::receive::init(recv_buffer as usize, 64, 1024);
+    auto receiver = postgres::receive::init(&mut recv_buffer[0]as usize, 64, 1024);
     i64 i = 0;
 
     while (i < 12) {

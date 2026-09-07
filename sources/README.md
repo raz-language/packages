@@ -6,33 +6,13 @@ The public registry remains canonical under `../packages/<name>/<version>.dpk`. 
 
 ## Workspace
 
-`raz.toml` defines all package source directories as one Raz workspace.
+`raz.toml` defines the package source directories as one Raz workspace, so workspace-aware commands can operate across the official packages together.
+
+The maintained package list changes as the registry grows. See [PACKAGES.md](PACKAGES.md) for the current catalog and package versions instead of relying on a duplicated directory listing here.
+
+From this directory, for example:
 
 ```text
-sources/
-  raz.toml
-  crypto/
-  serde/
-  toml/
-  regex/
-  uuid/
-  semver/
-  datetime/
-  websocket/
-  http-router/
-  sqlite/
-  postgres/
-  jwt/
-  multipart/
-  archive/
-  testing/
-  encoding/
-  json/
-  csv/
-  yaml/
-  cbor/
-  msgpack/
-  protobuf/
+raz check
+raz test
 ```
-
-From this directory, workspace-aware Raz commands can operate across the package sources.

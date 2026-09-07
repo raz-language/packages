@@ -56,7 +56,7 @@ public fn close(Client&mut c) {
         auto n = wire::write_terminate((&term[0])as usize, 5);
 
         if (n.is_ok()) {
-            std::net::send_all(c.socket, &term, n.unwrap());
+            std::net::send_all(c.socket, (&term[0]) as usize, n.unwrap());
         }
         std::net::close(c.socket);
     }

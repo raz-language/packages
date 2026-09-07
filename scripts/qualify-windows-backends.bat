@@ -2,7 +2,7 @@
 setlocal
 set "SCRIPT_DIR=%~dp0"
 set "WORKSPACE=%SCRIPT_DIR%..\.."
-set "RAZ_COMPILER=%WORKSPACE%\raz\target\bootstrap\release\bin\raz.exe"
+set "RAZ_COMPILER=%WORKSPACE%\raz\target\bootstrap\candidate\raz-compiler.exe"
 set "RAZ_RUNTIME=%WORKSPACE%\raz\build\release\src\runtime\raz_runtime.lib"
 
 if not exist "%RAZ_COMPILER%" (

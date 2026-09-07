@@ -85,7 +85,7 @@ def resolve_compiler(value: str) -> Path:
         return candidate
     resolved = shutil.which(value)
     if not resolved:
-        raise SystemExit(f"Raz compiler not found: {value}; pass --raz C:\\path\\to\\raz.exe")
+        raise SystemExit(f"Raz compiler not found: {value}; pass --raz C:\\path\\to\\raz-compiler.exe")
     return Path(resolved).resolve()
 
 
@@ -272,7 +272,7 @@ def main() -> int:
     )
     script = Path(__file__).resolve()
     workspace = script.parents[2]
-    parser.add_argument("--raz", default=os.environ.get("RAZ_COMPILER", "raz.exe"))
+    parser.add_argument("--raz", default=os.environ.get("RAZ_COMPILER", "raz-compiler.exe"))
     parser.add_argument("--runtime", default=os.environ.get("RAZ_RUNTIME_LIBRARY", ""))
     parser.add_argument("--packages", type=Path, default=workspace / "packages" / "sources")
     parser.add_argument("--jobs", type=int, default=max(1, min(4, (os.cpu_count() or 2) // 2)))

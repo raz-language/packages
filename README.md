@@ -51,9 +51,7 @@ backends, run:
 python3 scripts/qualify-linux-backends.py --raz /path/to/raz
 ```
 
-The harness creates an executable consumer for each package, builds it once with
-Forge and once with LLVM, verifies each output is ELF, executes it, and writes a
-JSON plus Markdown matrix. It accepts `--runtime /path/to/libraz_runtime.a`; when
+The harness creates an executable consumer for each package, builds it once with Forge and once with LLVM, verifies that each output is ELF, executes it, and writes local JSON and Markdown reports. Those reports are generated evidence and are not part of the maintained documentation. It accepts `--runtime /path/to/libraz_runtime.a`; when
 omitted, it discovers an installed or source-tree Raz runtime archive.
 
 ## Windows native backend qualification
@@ -72,8 +70,7 @@ From inside the `raz` repository, the equivalent command is:
 ```
 
 The harness creates one executable consumer per package for each backend,
-verifies that each output is a PE executable, runs it, and writes
-`windows-backend-qualification.json` plus a Markdown matrix. `--jobs`,
+verifies that each output is a PE executable, runs it, and writes local JSON and Markdown reports. `--jobs`,
 `--timeout`, `--only`, `--raz`, and `--runtime` can be passed through to the
 Python harness when a non-default toolchain layout is required.
 
